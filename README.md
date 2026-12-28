@@ -3,14 +3,18 @@
 </p>
 
 <p align="center">
-  <a href="https://testflight.apple.com/join/SjCk8AZ1">
-    <img alt="Join the Nodus Reader public beta on TestFlight" src="https://img.shields.io/badge/TestFlight-Public_beta-4f46e5?style=for-the-badge&amp;logo=apple&amp;logoColor=white">
+  <a href="https://apps.apple.com/us/app/nodus-reader/id6826844742">
+    <img src="docs/screenshots/app-store-badge.svg" alt="Download Nodus Reader on the App Store" height="54">
   </a>
+</p>
+
+<p align="center">
+  <a href="https://testflight.apple.com/join/SjCk8AZ1">Join the TestFlight beta</a>
 </p>
 
 # Nodus Reader
 
-Public release: iPhone and iPad. **macOS: coming soon** (private TestFlight only).
+**Available now on the [App Store](https://apps.apple.com/us/app/nodus-reader/id6826844742) for iPhone and iPad.** Free to download. **macOS: coming soon** (private TestFlight only).
 
 Nodus Reader is a free, open-source app for reading and listening to your library on iPhone, iPad and Mac. Narration and document processing run on your device. You can keep your library local or synchronize it through your personal iCloud account.
 
