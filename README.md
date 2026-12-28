@@ -9,7 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://testflight.apple.com/join/SjCk8AZ1">Join the TestFlight beta</a>
+  <a href="https://testflight.apple.com/join/SjCk8AZ1">
+    <img alt="Join the Nodus Reader public beta on TestFlight" src="https://img.shields.io/badge/TestFlight-Public_beta-4f46e5?style=for-the-badge&amp;logo=apple&amp;logoColor=white">
+  </a>
 </p>
 
 # Nodus Reader
