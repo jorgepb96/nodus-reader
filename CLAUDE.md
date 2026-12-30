@@ -144,7 +144,8 @@ chapters) is laid out only around the reader (`ReaderBookExtent`, a window of ch
 that grows as they read); its pages are numbered within the chapter and its progress is
 measured in text. The reader ignores the keyboard, so searching never lays the book out
 again. `BookTextLoader` extracts a book once for the reader, narration, recaps and
-soundscapes, and narration splits sentences off the main thread. A PDF page's text layer
+soundscapes, and narration splits sentences off the main thread. Text files are decoded by
+`TextFileDecoder`; GB18030/Big5 are recognised by `ChineseTextDecoder` before the Latin fallbacks. A PDF page's text layer
 is read through `PDFTextLayer`: an exception in PDFKit's layout is caught
 (`NodusExceptionGuard`, the one Objective-C++ file, through the bridging header) and the
 page is then read with OCR and never laid out again.

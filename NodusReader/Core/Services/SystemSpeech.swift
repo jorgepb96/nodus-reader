@@ -16,6 +16,10 @@ final class SystemSpeech {
     private var sourceRate: Double = 24_000
     private var sourceBytesPerFrame: Double = 4
     private var watchdog: Task<Void, Never>?
+    /// Loading a voice (a Premium one, an older device, a phone just restarted) can take well
+    /// over ten seconds before any audio; once it speaks, a gap that long means it stopped.
+    static let loadingLimit: Duration = .seconds(45)
+    static let gapLimit: Duration = .seconds(10)
 
     func cancel() {
         generation = UUID()
@@ -40,7 +44,7 @@ final class SystemSpeech {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { pending in
                 continuation = pending
-                armWatchdog(token)
+                armWatchdog(token, limit: Self.loadingLimit)
                 synthesizer.write(utterance, toBufferCallback: { [weak self] buffer in
                     // The callback owns this buffer only during the callback. Copy before hopping actors.
                     guard let pcm = buffer as? AVAudioPCMBuffer else { return }
@@ -57,7 +61,7 @@ final class SystemSpeech {
                         self.bufferStart = Double(self.samples.count) / 24_000
                         self.sourceRate = rate; self.sourceBytesPerFrame = max(1, bytes)
                         self.samples += captured
-                        self.armWatchdog(token)
+                        self.armWatchdog(token, limit: Self.gapLimit)
                     }
                 }, toMarkerCallback: { [weak self] markers in
                     let values = markers.filter { $0.mark == .word }.map { ($0.textRange, $0.byteSampleOffset) }
@@ -77,10 +81,10 @@ final class SystemSpeech {
         }
     }
 
-    private func armWatchdog(_ token: UUID) {
+    private func armWatchdog(_ token: UUID, limit: Duration) {
         watchdog?.cancel()
         watchdog = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            do { try await Task.sleep(for: limit) } catch { return }
             self?.fail(token)
         }
     }

@@ -234,6 +234,7 @@ public final class LibraryService {
     /// source of truth. `tocJSON` is local derived data (it is not part of the
     /// CloudKit record), so repairing it must not enqueue a sync write.
     func refreshChapterTitlesIfNeeded(_ book: Book, chapters: [ExtractedChapter]) {
+        repairMisreadChineseIfNeeded(book, chapters: chapters)
         guard book.format == .epub,
               book.modelContext != nil,
               !book.isDeleted else { return }
@@ -245,6 +246,29 @@ public final class LibraryService {
         } else {
             save()
         }
+    }
+
+    /// Builds up to 1.0.1 (81) read GB18030 and Big5 files as Latin symbols. Their text is
+    /// right as soon as the file is read again, but the language, title and search text
+    /// saved at import were not, and no voice was offered for the book.
+    private func repairMisreadChineseIfNeeded(_ book: Book, chapters: [ExtractedChapter]) {
+        guard [.txt, .markdown, .html].contains(book.format), book.modelContext != nil, !book.isDeleted,
+              !book.searchText.isEmpty, !Self.hasIdeographs(book.searchText.prefix(5_000)) else { return }
+        let text = String(chapters.map(\.text).joined(separator: "\n\n").prefix(500_000))
+        guard Self.hasIdeographs(text.prefix(5_000)) else { return }
+        // A title taken from the text was misread with it; a file name or the user's own was not.
+        if book.format != .txt, let title = chapters.first?.title, book.title == book.chapterTitles.first {
+            book.title = title
+        }
+        book.searchText = text
+        book.language = LanguageDetector.detect(in: text)
+        book.setChapterTitles(chapters.map(\.title))
+        book.touch()
+        save()
+    }
+
+    private static func hasIdeographs(_ text: Substring) -> Bool {
+        text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
     }
 
     private func existingBook(withHash hash: String) throws -> Book? {
