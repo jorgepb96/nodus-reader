@@ -1,4 +1,4 @@
-Nodus Reader 1.0.1 (81): trece idiomas más en Phonon, chino mandarín en Kokoro y dos arreglos en la narración.
+Nodus Reader 1.0.1 (81): trece idiomas más en Phonon, chino mandarín en Kokoro y arreglos en la narración y el seguimiento del texto.
 
 Voces
 - Phonon 40M tiene ahora un modelo para cada uno de estos idiomas: francés, alemán, portugués, italiano, neerlandés, polaco, sueco, noruego, finés, árabe, hindi, japonés y coreano, con 98 voces. Cada uno se descarga por separado con tu cuenta de Hugging Face y se prepara en tu dispositivo.
@@ -8,6 +8,10 @@ Arreglos
 - Phonon cerraba la app en los iPhone y iPad con chip de la generación A12, como iPhone XS, iPhone XR y iPad Pro (2018).
 - Pausas poco naturales en mitad de frases largas y tras abreviaturas o preguntas entre comillas. Si ya usas un modelo Phonon, toca Actualizar modelo en Ajustes › Voces y modelos.
 - Con el ritmo Ágil, las frases en chino y japonés ya no se juntan como si todas fueran cortas.
+- Al empezar Leer y escuchar, la página se queda donde está y después se desliza una sola vez hasta la línea leída; antes daba dos saltos.
+- El lector muestra y guarda el capítulo que se está leyendo, no el final del anterior, también en la Lectura inteligente de PDF.
+- Pausar, reanudar o cambiar la velocidad en una frase larga ya no devuelve el texto al principio de la frase.
+- Con el desplazamiento automático desactivado, la página pasa cuando la voz llega a la siguiente, no cuando termina la frase.
 
 Si hablas alguno de estos idiomas, cuéntanos cómo suenan las voces nuevas.
 

@@ -13,11 +13,25 @@ enum LibraryViewMode: String, CaseIterable, Identifiable {
     var systemImage: String { self == .grid ? "square.grid.2x2" : "list.bullet" }
 }
 
+/// Content that stops taking changes while it is held. SwiftUI's Table applies its row changes
+/// at the end of a run loop turn and aborts if it was removed in that same turn. Opening a book
+/// changes and saves its row just as the reader replaces the library, so the table is held as
+/// soon as a book is asked for.
+private struct HeldContent<Content: View>: View, Equatable {
+    let isHeld: Bool
+    @ViewBuilder let content: Content
+
+    nonisolated static func == (_: Self, new: Self) -> Bool { new.isHeld }
+
+    var body: some View { content }
+}
+
 struct MacLibraryContentView: View {
     @Environment(LibraryService.self) private var library
     @Environment(ImportCoordinator.self) private var imports
     @Environment(PlaybackController.self) private var playback
     @Environment(CloudSyncService.self) private var sync
+    @Environment(NavigationModel.self) private var navigation: NavigationModel?
     @Environment(\.nodusPalette) private var palette
 
     let selection: SidebarDestination
@@ -163,9 +177,12 @@ struct MacLibraryContentView: View {
             hasCollections: shownBooks.contains { !$0.collectionNames.isEmpty },
             hasHistory: shownBooks.contains { $0.lastOpenedAt != nil }
         )
-        return bookTable(layout: layout)
-            .id(layout.columnIdentity)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tableWidth = $0 }
+        return HeldContent(isHeld: navigation?.macReaderBookID != nil) {
+            bookTable(layout: layout)
+                .id(layout.columnIdentity)
+        }
+        .equatable()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tableWidth = $0 }
     }
 
     private func bookTable(layout: LibraryTableLayout) -> some View {

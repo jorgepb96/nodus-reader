@@ -317,7 +317,11 @@ struct PDFReflowView: View {
             // only a seek to a distant page needs a jump.
             let page = playback.chapters[chapter].id
             guard document.pages.contains(where: { $0.pageIndex == page }) else { return }
-            if !visiblePages.contains(page) { jumpToPage = page }
+            if !visiblePages.contains(page) {
+                jumpToPage = page
+            } else if narrationReturnTarget == nil, heldPage == nil {
+                pdfPageIndex = page
+            }
         }
         .sheet(isPresented: $showSourceSheet) {
             NavigationStack {
@@ -412,7 +416,13 @@ struct PDFReflowView: View {
                     visiblePages = Set(ids)
                     guard narrationReturnTarget == nil, heldPage == nil else { return }
                     guard let first = ids.min() else { return }
-                    pdfPageIndex = atEnd ? document.pages.last?.pageIndex ?? first : first
+                    // The end of the previous page stays above a centred line: while the
+                    // text follows the voice, the reader is on the page being read.
+                    if let page = followedPage, page > first, ids.contains(page) {
+                        pdfPageIndex = page
+                    } else {
+                        pdfPageIndex = atEnd ? document.pages.last?.pageIndex ?? first : first
+                    }
                 }
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.visibleRect.maxY >= geometry.contentSize.height - 2
@@ -577,6 +587,13 @@ struct PDFReflowView: View {
         return playback.chapters[playback.chapterIndex].id
     }
 
+    /// The page the text is following the voice on.
+    private var followedPage: Int? {
+        guard followState?.isSuspended != true, search?.isPresented != true,
+              typography.autoScrollNarration, isNarratingHere, playback.isPlaying else { return nil }
+        return narratedPage
+    }
+
     private func narrationFollowRange(page: Int, text: String) -> NSRange? {
         guard followState?.isSuspended != true, search?.isPresented != true,
               travelID == nil, narrationReturnTarget == nil else { return nil }
@@ -584,7 +601,9 @@ struct PDFReflowView: View {
               playback.isPlaying,
               narratedPage == page,
               (playback.chapters[playback.chapterIndex].text as NSString).length == (text as NSString).length else { return nil }
-        return playback.currentWordChapterRange ?? playback.currentSentenceChapterRange
+        // The spoken position, also while a resumed sentence is being prepared: its
+        // start would send the text back up and down again.
+        return playback.currentChapterOffset.map { NSRange(location: $0, length: 1) }
     }
 
     /// The narrated sentence and word on `page`, when narration reads this
