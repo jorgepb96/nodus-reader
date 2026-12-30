@@ -1,0 +1,21 @@
+Nodus Reader for Mac 1.0.1 (82): Chinese text files open correctly, thirteen more Phonon languages, Mandarin Chinese in Kokoro, and narration and text-following fixes.
+
+Voices
+- Phonon 40M now has a model for each of these languages: French, German, Portuguese, Italian, Dutch, Polish, Swedish, Norwegian, Finnish, Arabic, Hindi, Japanese and Korean, with 98 voices. Each one is downloaded on its own with your Hugging Face account and prepared on your Mac.
+- Kokoro speaks Mandarin Chinese with 7 voices. If you already have Kokoro, they are added the next time it loads.
+
+Fixed
+- Chinese text files saved as GB18030, GBK or Big5 opened as unreadable symbols, and no voice could read them. Books you already imported are corrected when you open them.
+- Unnatural pauses in the middle of long sentences, and after abbreviations or quoted questions. If you already use a Phonon model, tap Update model in Settings › Voices & Models.
+- With the Brisk pace, Chinese and Japanese sentences are no longer joined as if they were all short.
+- When Read & Listen starts, the page stays where it is and then glides once to the spoken line; it used to jump twice.
+- The reader shows and saves the chapter being read, not the end of the previous one, also in PDF Intelligent Reading.
+- Pausing, resuming or changing the speed in a long sentence no longer moves the text back to its beginning.
+- With auto-scroll off, the page turns when the voice reaches the next one, not when the sentence ends.
+- Opening a book from the library list could close the app.
+- The spoken line is centred between the reader's bars, and the first lines of a chapter no longer hide under the header.
+- The two-page spread stays still while the voice moves to the right-hand page.
+
+Please tell us how the new voices sound if you speak one of these languages.
+
+Everything from build 80 is included.

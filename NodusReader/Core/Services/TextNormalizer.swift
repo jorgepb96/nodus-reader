@@ -7,7 +7,7 @@ import UIKit
 #endif
 
 /// Decodes a text document without assuming one encoding. UTF-8 is preferred;
-/// UTF-16 (with or without BOM) and Windows-1252/Latin-1/Mac Roman follow.
+/// UTF-16 (with or without BOM), GB18030/Big5 and Windows-1252/Latin-1/Mac Roman follow.
 public enum TextFileDecoder {
     public static func decode(_ data: Data) -> String? {
         guard !data.isEmpty else { return "" }
@@ -41,6 +41,7 @@ public enum TextFileDecoder {
         }
 
         if let text = String(data: data, encoding: .utf8) { return clean(text) }
+        if let text = ChineseTextDecoder.decode(data) { return clean(text) }
         for encoding in [String.Encoding.windowsCP1252, .isoLatin1, .macOSRoman] {
             if let text = String(data: data, encoding: encoding) { return clean(text) }
         }

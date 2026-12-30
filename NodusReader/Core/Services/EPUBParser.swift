@@ -180,11 +180,9 @@ public enum EPUBParser {
     private static func convert(_ sources: [(path: String, data: Data)]) -> [SpineDocument] {
         concurrentMap(sources) { source in
             autoreleasepool {
-                let raw = String(data: source.data, encoding: .utf8)
-                    ?? String(data: source.data, encoding: .isoLatin1)
-                    ?? ""
-                // Headings use the decoder that also recognises UTF-16.
+                // Recognises UTF-16 and older Chinese encodings too.
                 let decoded = TextFileDecoder.decode(source.data) ?? ""
+                let raw = String(data: source.data, encoding: .utf8) ?? decoded
                 return SpineDocument(path: source.path, conversion: HTMLText.convert(raw),
                                      heading: HTMLText.firstHeading(in: decoded),
                                      documentTitle: HTMLText.documentTitle(in: decoded),
@@ -621,9 +619,7 @@ private enum NCXParser {
 
 private enum NavigationDocumentParser {
     static func points(from data: Data, relativeTo base: String) -> [NavigationPoint] {
-        var html = String(data: data, encoding: .utf8)
-            ?? String(data: data, encoding: .isoLatin1)
-            ?? ""
+        var html = String(data: data, encoding: .utf8) ?? TextFileDecoder.decode(data) ?? ""
         // Only the table of contents: a nav document also lists landmarks and
         // page lists, whose links must not become chapters.
         if let toc = firstCapture("(?is)<nav[^>]*epub:type\\s*=\\s*[\"'][^\"']*\\btoc\\b[^\"']*[\"'][^>]*>(.*?)</nav>", in: html) {
