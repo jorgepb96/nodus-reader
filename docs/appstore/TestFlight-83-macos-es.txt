@@ -1,0 +1,21 @@
+Nodus Reader para Mac 1.0.1 (83): los textos en chino se abren bien, trece idiomas más en Phonon, chino mandarín en Kokoro y arreglos en la narración y el seguimiento del texto.
+
+Voces
+- Phonon 40M tiene ahora un modelo para cada uno de estos idiomas: francés, alemán, portugués, italiano, neerlandés, polaco, sueco, noruego, finés, árabe, hindi, japonés y coreano, con 98 voces. Cada uno se descarga por separado con tu cuenta de Hugging Face y se prepara en tu Mac.
+- Kokoro habla chino mandarín con 7 voces. Si ya tienes Kokoro, se añaden la próxima vez que se cargue.
+
+Arreglos
+- Los archivos de texto en chino guardados como GB18030, GBK o Big5 se abrían como símbolos ilegibles y ninguna voz podía leerlos. Los libros que ya importaste se corrigen al abrirlos.
+- Pausas poco naturales en mitad de frases largas y tras abreviaturas o preguntas entre comillas. Si ya usas un modelo Phonon, toca Actualizar modelo en Ajustes › Voces y modelos.
+- Con el ritmo Ágil, las frases en chino y japonés ya no se juntan como si todas fueran cortas.
+- Al empezar Leer y escuchar, la página se queda donde está y después se desliza una sola vez hasta la línea leída; antes daba dos saltos.
+- El lector muestra y guarda el capítulo que se está leyendo, no el final del anterior, también en la Lectura inteligente de PDF.
+- Pausar, reanudar o cambiar la velocidad en una frase larga ya no devuelve el texto al principio de la frase.
+- Con el desplazamiento automático desactivado, la página pasa cuando la voz llega a la siguiente, no cuando termina la frase.
+- Abrir un libro desde la lista de la biblioteca podía cerrar la app.
+- La línea leída queda centrada entre las barras del lector, y las primeras líneas de un capítulo ya no se esconden bajo la cabecera.
+- Las dos páginas a la vista no se mueven cuando la voz pasa a la de la derecha.
+
+Si hablas alguno de estos idiomas, cuéntanos cómo suenan las voces nuevas.
+
+Incluye todo lo de la build 80.

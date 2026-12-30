@@ -72,7 +72,41 @@ import AVFoundation
         #expect(!ModelManager.Engine.system.isEnabled)
         #endif
     }
+    /// iOS 18 can answer a voice it cannot load with one of another language, which stays
+    /// silent on the book's text. The book goes on with another voice of its language.
+    @Test func voiceThatIOSCannotLoadIsReplacedByOneOfItsLanguage() {
+        let suite = "voice-unloadable-\(UUID())"; let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let catalog = VoiceCatalog(defaults: defaults)
+        let lili = voice("lili", "system", language: "zh-CN"), tingting = voice("tingting", "system", language: "zh-CN")
+        let monica = voice("monica", "system", language: "es-ES")
+        catalog.publishSystemVoices([monica, lili, tingting])
+        let book = Book(title: "八仙过海", author: "", format: .epub, language: "zh-Hans", fileName: "b.epub",
+                        relativePath: "b.epub", fileSize: 0, contentHash: "b")
+        book.preferredVoiceID = lili.id
+        let resolver = VoiceSelectionResolver(defaults: defaults)
+        #expect(resolver.resolve(book: book, catalog: catalog, commit: true)?.id == lili.id)
+        catalog.setAsideSystemVoice(lili.id)
+        #expect(resolver.resolve(book: book, catalog: catalog, commit: true)?.id == tingting.id)
+        #expect(book.preferredVoiceID == lili.id)
+        // Never a voice of another language.
+        catalog.setAsideSystemVoice(tingting.id)
+        #expect(resolver.resolve(book: book, catalog: catalog, commit: true) == nil)
+    }
+
     #if os(iOS)
+    @Test func anotherVoiceInPlaceOfTheRequestedOneIsNoticed() async {
+        #expect(SystemSpeech.isRequestedVoice("lili", language: "zh-CN", answeredID: "lili", answeredLanguage: "zh-CN"))
+        #expect(SystemSpeech.isRequestedVoice("Ting-Ting", language: "zh-CN", answeredID: "Tingting", answeredLanguage: "zh-CN"))
+        #expect(!SystemSpeech.isRequestedVoice("lili", language: "zh-CN", answeredID: "monica", answeredLanguage: "es-ES"))
+        #expect(!SystemSpeech.isRequestedVoice("lili", language: nil, answeredID: "monica", answeredLanguage: "es-ES"))
+        // Not installed in any simulator: nil on iOS 26, a Spanish voice on iOS 18.
+        do {
+            _ = try await SystemSpeech.shared.synthesize("目录", voiceID: "com.apple.voice.premium.zh-CN.Lili", language: "zh-CN")
+            Issue.record("A voice that is not installed spoke")
+        } catch NeuralNarrationError.voiceUnavailable {} catch { Issue.record("Unexpected error: \(error)") }
+    }
+
     @Test func systemConverterAcceptsPrimingAndFlushesTheTail() throws {
         for rate in [16_000.0, 22_050.0, 44_100.0] {
             let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false)!

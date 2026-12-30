@@ -909,7 +909,7 @@ final class ModelManager {
         beginSynthesis()
         defer { endSynthesis() }
         #if os(iOS)
-        if engine == .system { return try await SystemSpeech.shared.synthesize(text, voiceID: voiceID) }
+        if engine == .system { return try await SystemSpeech.shared.synthesize(text, voiceID: voiceID, language: voices.voice(withID: voiceID)?.language) }
         #endif
         let target = model(forVoiceID: voiceID)
             ?? selectedModel.flatMap { model in

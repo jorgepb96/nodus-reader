@@ -12238,6 +12238,16 @@
         }
       }
     },
+    "iOS could not load this voice. Download it again in the iOS Settings or choose another voice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS no pudo cargar esta voz. Descárgala de nuevo en los Ajustes de iOS o elige otra voz."
+          }
+        }
+      }
+    },
     "iOS voices": {
       "localizations": {
         "es": {

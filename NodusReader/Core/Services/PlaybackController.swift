@@ -1437,6 +1437,13 @@ public final class PlaybackController {
             do {
                 cached = try await narration(for: text, voice: voice, book: book)
             } catch {
+                if case NeuralNarrationError.voiceUnavailable = error, !Task.isCancelled, token == neuralPlaybackToken {
+                    voices.setAsideSystemVoice(voice.id)
+                    if let other = voiceResolver.resolve(book: book, catalog: voices, commit: true), other.id != voice.id {
+                        speakCurrent(fromOffset: offset)
+                        return
+                    }
+                }
                 if !Task.isCancelled, token == neuralPlaybackToken {
                     isPlaying = false
                     isLoading = false
@@ -2233,6 +2240,8 @@ public final class PlaybackController {
 enum NeuralNarrationError: LocalizedError {
     case engineNotLoaded(String)
     case invalidAudio
+    /// iOS lists the voice but cannot load it.
+    case voiceUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -2240,6 +2249,8 @@ enum NeuralNarrationError: LocalizedError {
             String(localized: "The \(engine) engine is not loaded. Open Settings › Voices & Models and install it again.")
         case .invalidAudio:
             String(localized: "The voice could not generate usable audio. Try again or choose another voice.")
+        case .voiceUnavailable:
+            String(localized: "iOS could not load this voice. Download it again in the iOS Settings or choose another voice.")
         }
     }
 }
