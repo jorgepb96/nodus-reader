@@ -53,11 +53,11 @@ Resolved versions are pinned in
 | MLXUtilsLibrary | <https://github.com/mlalma/MLXUtilsLibrary> | 0.0.6 | Apache-2.0 | MisakiSwift dependency |
 | Swift Numerics | <https://github.com/apple/swift-numerics> | 1.1.1 | Apache-2.0 with Runtime Library Exception | MLX Swift dependency |
 | NemoTextProcessing (binary) | <https://github.com/FluidInference/text-processing-rs> | v0.3.1 | Apache-2.0 | English text normalization for Kokoro |
-| `ptts` / PhononTTS | <https://github.com/gradium-ai/xn-ptts> | v0.4.1 (Swift sources vendored in `Modules/PhononTTS/`) | MIT OR Apache-2.0 | Phonon narration |
+| `ptts` / PhononTTS | <https://github.com/gradium-ai/xn-ptts> | v0.10.2 (Swift sources vendored in `Modules/PhononTTS/`) | MIT OR Apache-2.0 | Phonon narration |
 | QwenANE, GVoiceKit, GVoiceProductionKit | <https://github.com/TinyTrashLabs/gloam-voice-studio> | `f46258b1889dd0c94d227c265831853f54fd9f7d`, vendored in `Modules/QwenANE/` | MIT, © 2026 TinyTrashLabs | Core ML Qwen speech and voice preparation; Mac `upMall` placement adapted, see `NODUS_VENDOR.md`. Full notice in `Modules/QwenANE/LICENSE` |
 | LinnetTTS / CLinnetTTS | <https://github.com/VoxRT/LinnetTTS> | 0.1.1, Swift sources unchanged; official static SDK repackaged as frameworks | Apache-2.0, © 2026 Wiseport Ltd. (trading as VoxRT) | Local English narration; full publisher NOTICE and code/asset licences available in the app |
 | StableAudioMLX | <https://github.com/kellyvv/StableAudio3-IOS> (network code) and <https://github.com/Stability-AI/stable-audio-3> `optimized/mlx` (encoder port, numerical reference) | `9281022`, `790793b`; vendored and adapted in `Modules/StableAudioMLX/` (see `NODUS_VENDOR.md`) | MIT, © 2026 stableaudio3-ios contributors; MIT, © 2026 Stability AI | AI soundscapes: Stable Audio 3 Small on MLX |
-| PhononCore (binary, **modified**) | xn-ptts v0.4.1, rebuilt by this project | `phononcore-0.4.1-nodus.1` release of this repository | MIT OR Apache-2.0 | Phonon runtime; see below |
+| PhononCore (binary, **modified**) | xn-ptts v0.10.2, rebuilt by this project | `phononcore-0.10.2-nodus.1` release of this repository | MIT OR Apache-2.0 | Phonon runtime; see below |
 
 The MIT notices keep their copyright lines; the Apache-2.0 licence text is at
 <https://www.apache.org/licenses/LICENSE-2.0>. Each package's full licence ships in its
@@ -66,9 +66,10 @@ source checkout.
 ### Modified PhononCore
 
 `PhononCore.xcframework` is Gradium's compiled Phonon core rebuilt from xn-ptts
-v0.4.1 with one change, made by Nodus Reader in 2026: `ptts_export_coreml`, which moves
+v0.10.2 with changes made by Nodus Reader in 2026: `ptts_export_coreml`, which moves
 Gradium's own `ptts/examples/export_coreml.rs` exporter into `ptts-ffi` so a checkpoint
-can be converted to Core ML on the device. The change is
+can be converted to Core ML on the device, and computes attention that overflows fp16 in
+fp32 (Phonon 40M Italian). The change is
 `Modules/PhononTTS/engine/0001-ptts-ffi-export-coreml.patch`, built with
 `Modules/PhononTTS/engine/build-phononcore.sh`. The binary contains no model weights.
 
@@ -84,10 +85,13 @@ sizes and SHA-256 hashes, and run on the device that downloaded them.
 |---|---|---|---|
 | Kokoro-82M by hexgrad | Core ML bundle and 28 voices from <https://huggingface.co/mattmireles/kokoro-coreml> at `034f774` | Apache-2.0 | Downloaded and verified by the KokoroTTS SDK |
 | Kokoro-82M Spanish voices by hexgrad (`ef_dora`, `em_alex`, `em_santa`) | Voice tables from <https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX> at `1939ad2` (the same voices as [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), as raw float32 tables) | Apache-2.0 | Downloaded on request and verified against pinned SHA-256 values; never bundled |
-| Phonon 31M English by Gradium, built on Kyutai's Pocket TTS | Core ML bundle <https://huggingface.co/mosiah/phonon-31m-en-coreml> at `0a2596e`, from <https://huggingface.co/gradium/phonon-31m-en> | Apache-2.0 | Downloaded, verified by `bundle.json` |
-| Phonon voices by Gradium | <https://huggingface.co/gradium/phonon-voices> at `0ee1720` (9 English voices with 31M; 25 Spanish voices with 40M Spanish; all 102 with 40M Multilingual) | Apache-2.0 | Downloaded and hash-checked |
+| Kokoro-82M Mandarin voices by hexgrad (seven `zf_`/`zm_` voices) | Voice tables from <https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX> at `1939ad2` | Apache-2.0 | Downloaded on request and verified against pinned SHA-256 values; never bundled |
+| Chinese pronunciation data | [g2pM](https://github.com/kakaobrain/g2pM) weights and corpus readings (Apache-2.0), [Unihan](https://www.unicode.org/charts/unihan.html) 17.0 `kMandarin` readings (Unicode-3.0), [pypinyin](https://github.com/mozillazg/python-pinyin) 0.56.0 phrases (MIT), [misaki](https://github.com/hexgrad/misaki) 0.9.4 IPA table (Apache-2.0, from pinyin-to-ipa, MIT) and PaddleSpeech unstressed-word list (Apache-2.0) | Apache-2.0 / Unicode-3.0 / MIT | Bundled in a converted form with the full licences, `NodusReader/Resources/KokoroChinese/ChinesePinyinNotice.txt` |
+| Phonon 31M English by Gradium, built on Kyutai's Pocket TTS | Core ML bundle <https://huggingface.co/HydroLabs/phonon-31m-en-coreml> at `b197f65` (Gradium's v0.10.2 export), from <https://huggingface.co/gradium/phonon-31m-en> | Apache-2.0 | Downloaded, verified by `bundle.json` |
+| Phonon voices by Gradium | <https://huggingface.co/gradium/phonon-voices> at `6eb6820` (9 English voices with 31M; the voices of its language with each 40M checkpoint; all 102 with 40M Multilingual) | Apache-2.0 | Downloaded and hash-checked |
 | Phonon 40M Spanish by Gradium | <https://huggingface.co/gradium/phonon-40m-es> at `f0d2f39` | CC BY-NC 4.0, gated | Downloaded with **the user's own** Hugging Face access after they accept Gradium's conditions, converted to Core ML on the device, weights deleted after conversion |
 | Phonon 40M Multilingual by Gradium | <https://huggingface.co/gradium/phonon-40m-multilingual> at `1537ce4` | CC BY-NC 4.0, gated | Same as Phonon 40M Spanish |
+| Phonon 40M in 13 more languages by Gradium | [French](https://huggingface.co/gradium/phonon-40m-fr) @ `dfb11c3`, [German](https://huggingface.co/gradium/phonon-40m-de) @ `4af226d`, [Portuguese](https://huggingface.co/gradium/phonon-40m-pt) @ `79a6c2e`, [Italian](https://huggingface.co/gradium/phonon-40m-it) @ `bfa2cc2`, [Dutch](https://huggingface.co/gradium/phonon-40m-nl) @ `27a534c`, [Polish](https://huggingface.co/gradium/phonon-40m-pl) @ `99b3169`, [Swedish](https://huggingface.co/gradium/phonon-40m-sv) @ `c99fded`, [Norwegian](https://huggingface.co/gradium/phonon-40m-no) @ `f104b8e`, [Finnish](https://huggingface.co/gradium/phonon-40m-fi) @ `ff48985`, [Arabic](https://huggingface.co/gradium/phonon-40m-ar) @ `4f52961`, [Hindi](https://huggingface.co/gradium/phonon-40m-hi) @ `e183586`, [Japanese](https://huggingface.co/gradium/phonon-40m-ja) @ `d2ed5e7`, [Korean](https://huggingface.co/gradium/phonon-40m-ko) @ `20c9f3a` | CC BY-NC 4.0, gated | Same as Phonon 40M Spanish |
 | Ming 3.0 0.5B by inclusionAI (Mac only) | 8-bit MLX conversion <https://huggingface.co/mlx-community/Ming-3.0-tts-0.5B-8bit> at `c807b99` (weights, tokenizer and CAM++ speaker encoder), from <https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B> | MIT (CAM++ from 3D-Speaker, Apache-2.0) | Downloaded on request; every file verified against its pinned size and SHA-256 |
 | Qwen3-TTS 0.6B Base | <https://huggingface.co/tinytrashlabs/Qwen3-TTS-0.6B-Base-ANE> at `551e82a5618b4804a51559bc508fece40d63b6a7` | Apache-2.0 | Pinned on-device download; included CC0 `es-dave` reference is shared with Ming. User references/prepared voices are local |
 | Linnet `linnet-en-35m` assets by VoxRT | <https://huggingface.co/VoxRT/linnet-en-35m> at `afd7578a5f5a9652788b9913bed9e7e961348062` | Linnet Weights License 1.0 (**not open source**) | Byte-identical FP16 weights, tokenizer and two authorised voices; verified download for read-aloud within Nodus. No custom voice creation |

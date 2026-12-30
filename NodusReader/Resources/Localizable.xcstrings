@@ -72,6 +72,16 @@
         }
       }
     },
+    "%@ narration with %lld voices.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narración en %1$@ con %2$lld voces."
+          }
+        }
+      }
+    },
     "%@ s in the source · maximum %lld s for %@": {
       "localizations": {
         "es": {
@@ -966,6 +976,16 @@
         }
       }
     },
+    "About 120 MB download": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descarga de unos 120 MB"
+          }
+        }
+      }
+    },
     "About 130 MB download": {
       "localizations": {
         "es": {
@@ -1002,16 +1022,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Descarga de unos 210 MB"
-          }
-        }
-      }
-    },
-    "About 300 MB download": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descarga de unos 300 MB"
           }
         }
       }
@@ -1352,6 +1362,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sonidos ambientales"
+          }
+        }
+      }
+    },
+    "An update removes the pauses this model makes in the middle of long sentences.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una actualización elimina las pausas que este modelo hace en mitad de las frases largas."
           }
         }
       }
@@ -3642,12 +3662,12 @@
         }
       }
     },
-    "English, Spanish": {
+    "English, Mandarin Chinese, Spanish": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inglés, español"
+            "value": "Inglés, chino mandarín, español"
           }
         }
       }
@@ -3802,12 +3822,12 @@
         }
       }
     },
-    "Expressive narration in American and British English (28 voices) and Spanish (3 voices).": {
+    "Expressive narration in American and British English (28 voices), Mandarin Chinese (7 voices) and Spanish (3 voices).": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Narración expresiva en inglés estadounidense y británico (28 voces) y en español (3 voces)."
+            "value": "Narración expresiva en inglés estadounidense y británico (28 voces), chino mandarín (7 voces) y español (3 voces)."
           }
         }
       }
@@ -5043,12 +5063,12 @@
         }
       }
     },
-    "Kokoro 82M and Phonon 31M are public and need no account. Phonon 40M Multilingual and Spanish need an account that has accepted Gradium's conditions. Sign-in details and tokens are kept in this device's Keychain only and are never written to iCloud, the library or logs.": {
+    "Kokoro 82M and Phonon 31M are public and need no account. The Phonon 40M models need an account that has accepted Gradium's conditions. Sign-in details and tokens are kept in this device's Keychain only and are never written to iCloud, the library or logs.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kokoro 82M y Phonon 31M son públicos y no necesitan cuenta. Phonon 40M Multilingüe y Español necesitan una cuenta que haya aceptado las condiciones de Gradium. Los datos de inicio de sesión y los tokens se guardan solo en el llavero de este dispositivo y nunca se escriben en iCloud, en la biblioteca ni en registros."
+            "value": "Kokoro 82M y Phonon 31M son públicos y no necesitan cuenta. Los modelos Phonon 40M necesitan una cuenta que haya aceptado las condiciones de Gradium. Los datos de inicio de sesión y los tokens se guardan solo en el llavero de este dispositivo y nunca se escriben en iCloud, en la biblioteca ni en registros."
           }
         }
       }
@@ -7558,6 +7578,16 @@
         }
       }
     },
+    "Phonon 40M %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phonon 40M %@"
+          }
+        }
+      }
+    },
     "Phonon 40M Multilingual": {
       "localizations": {
         "es": {
@@ -8782,22 +8812,22 @@
         }
       }
     },
-    "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 130 MB to download and 200 MB installed. For non-commercial use under CC BY-NC 4.0.": {
+    "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 130 MB to download and 240 MB installed. For non-commercial use under CC BY-NC 4.0.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requiere una cuenta de Hugging Face con acceso a este modelo. Acepta las condiciones de Gradium e inicia sesión más abajo. El modelo se descarga y prepara en este dispositivo: unos 130 MB de descarga y 200 MB instalado. Solo para uso no comercial, con licencia CC BY-NC 4.0."
+            "value": "Requiere una cuenta de Hugging Face con acceso a este modelo. Acepta las condiciones de Gradium e inicia sesión más abajo. El modelo se descarga y prepara en este dispositivo: unos 130 MB de descarga y 240 MB instalado. Solo para uso no comercial, con licencia CC BY-NC 4.0."
           }
         }
       }
     },
-    "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 150 MB to download and 230 MB installed. Each voice reads in its own language. For non-commercial use under CC BY-NC 4.0.": {
+    "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 150 MB to download and 260 MB installed. Each voice reads in its own language. For non-commercial use under CC BY-NC 4.0.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requiere una cuenta de Hugging Face con acceso a este modelo. Acepta las condiciones de Gradium e inicia sesión más abajo. El modelo se descarga y prepara en este dispositivo: unos 150 MB de descarga y 230 MB instalado. Cada voz lee en su propio idioma. Solo para uso no comercial, con licencia CC BY-NC 4.0."
+            "value": "Requiere una cuenta de Hugging Face con acceso a este modelo. Acepta las condiciones de Gradium e inicia sesión más abajo. El modelo se descarga y prepara en este dispositivo: unos 150 MB de descarga y 260 MB instalado. Cada voz lee en su propio idioma. Solo para uso no comercial, con licencia CC BY-NC 4.0."
           }
         }
       }
@@ -11472,6 +11502,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Actualizado"
+          }
+        }
+      }
+    },
+    "Update model": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar modelo"
           }
         }
       }

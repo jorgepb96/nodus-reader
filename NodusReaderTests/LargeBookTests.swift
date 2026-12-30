@@ -340,3 +340,23 @@ func largeBookParseBreakdownProbe() {
     let paths = (0..<2400).map { "OEBPS/chapter\($0 + 1).xhtml" }
     print("PROBE2400 navfilter \(LargeBookFixture.seconds { for path in paths { _ = paths.filter { $0.caseInsensitiveCompare(path) == .orderedSame } } })")
 }
+
+/// Following the voice into a new chapter centres its first line, with the end of the previous
+/// chapter still above it: the reader showed, and saved, the previous chapter as their position.
+@MainActor @Test func followingTheVoiceReportsTheChapterBeingRead() {
+    let pages = [(0, 4, 0), (1, 4, 1), (2, 5, 0), (3, 5, 1)].map { id, chapter, page in
+        ReaderPage(id: id, chapterIndex: chapter, chapterTitle: "", chapterLength: 20, prefixLength: 0,
+                   fullRange: NSRange(location: page * 10, length: 10), attributed: NSAttributedString(string: "0123456789"),
+                   pageIndexInChapter: page, pagesInChapter: 2)
+    }
+    func position(_ visible: Set<Int>, narration: Int?, atEnd: Bool = false) -> Int? {
+        ContinuousReaderContent.position(visible: visible, atEnd: atEnd, narration: narration, pages: pages)
+    }
+    #expect(position([1, 2], narration: 2) == 2)
+    #expect(position([1, 2, 3], narration: 3) == 2, "The first slice on screen of the chapter being read")
+    #expect(position([2, 3], narration: 3) == 2, "Within a chapter the leading slice still counts")
+    #expect(position([1, 2], narration: nil) == 1, "The reader's own scrolling is not affected")
+    #expect(position([0, 1], narration: 3) == 0, "Narration off screen does not move the reader")
+    #expect(position([2, 3], narration: 2, atEnd: true) == 3)
+    #expect(position([], narration: 2) == nil)
+}

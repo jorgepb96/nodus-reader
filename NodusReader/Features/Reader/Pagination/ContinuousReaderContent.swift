@@ -23,6 +23,8 @@ struct ContinuousReaderContent: View {
     var narrationRange: NSRange?
     @Binding var narrationReturnTarget: ReaderNavigationTarget?
     var narrationBottomPadding: CGFloat
+    /// The column replaces a page the reader is looking at.
+    var opensInPlace = false
     var highlightsProvider: (ReaderPage) -> ReaderPageHighlights
     var onWordTap: (Int, Int) -> Void
     var onHighlight: (Int, NSRange, AnnotationColor) -> Void
@@ -52,6 +54,11 @@ struct ContinuousReaderContent: View {
     /// chapter after chapter until the narration took over.
     @State private var landingID: Int?
     @State private var landingAnchor: UnitPoint = .top
+    /// The page a column that opened in place is being held on. A first scroll, asked
+    /// before the lazy column knows the heights of its slices, lands some lines away;
+    /// it is asked again while they are laid out, and only then does the follow start:
+    /// the text stays still and glides once to the spoken line.
+    @State private var placing: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.readerFollowState) private var followState
     @Environment(\.readerManualNavigation) private var onManualNavigation
@@ -77,8 +84,7 @@ struct ContinuousReaderContent: View {
                 if axis == .vertical {
                     LazyVStack(spacing: 0) { slices }
                         .scrollTargetLayout()
-                        .padding(.vertical, 16)
-                        .padding(.bottom, narrationBottomPadding)
+                        .padding(.bottom, 16 + narrationBottomPadding)
                 } else {
                     LazyHStack(spacing: 0) { slices }
                         .scrollTargetLayout()
@@ -92,6 +98,7 @@ struct ContinuousReaderContent: View {
                 if phase == .tracking || phase == .interacting {
                     // The user's own scrolling is always the reader's position.
                     landingID = nil
+                    placing = nil
                     onManualNavigation?()
                 }
             }
@@ -103,8 +110,7 @@ struct ContinuousReaderContent: View {
                 }
                 // The user or the narration follow scrolled: report the slice
                 // at the leading edge.
-                guard let first = ids.min() else { return }
-                report(atEnd ? pages.indices.last ?? first : first)
+                reportVisible()
             }
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 // The last slice can never reach the leading edge, so the end of
@@ -119,6 +125,7 @@ struct ContinuousReaderContent: View {
                 atEnd = isAtEnd
                 if isAtEnd, landingID == nil, let last = pages.indices.last { report(last) }
             }
+            .contentMargins(.top, axis == .vertical ? 8 : 0, for: .scrollContent)
             .scrollIndicators(axis == .vertical ? .automatic : .never)
             .background(Color(platformColor: style.background))
             .onAppear {
@@ -126,7 +133,12 @@ struct ContinuousReaderContent: View {
                 // the spoken or requested line, not on the top of its slice:
                 // the line then needs no visible correction.
                 let returnPage = returnPageID
-                if axis == .vertical, let id = returnPage ?? narrationPageID {
+                if axis == .vertical, opensInPlace, returnPage == nil,
+                   narrationPageID == nil || narrationPageID == pageIndex {
+                    leadingID = pageIndex
+                    placing = pageIndex
+                    land(proxy, on: pageIndex, anchor: .top)
+                } else if axis == .vertical, let id = returnPage ?? narrationPageID {
                     leadingID = id
                     land(proxy, on: id, anchor: .center)
                 } else {
@@ -138,8 +150,16 @@ struct ContinuousReaderContent: View {
                 }
             }
             .task {
-                try? await Task.sleep(for: .milliseconds(450))
+                for wait in [20, 40, 60, 80] {
+                    try? await Task.sleep(for: .milliseconds(wait))
+                    if let placing { proxy.scrollTo(placing, anchor: .top) }
+                }
+                try? await Task.sleep(for: .milliseconds(250))
                 settled = true
+                if placing != nil {
+                    placing = nil
+                    landingID = nil
+                }
                 // A first scroll requested before the lazy column knew its
                 // slices' heights can stop short of them: ask once more, now
                 // that the slices around it are laid out.
@@ -149,13 +169,16 @@ struct ContinuousReaderContent: View {
                 // Never hold the position longer: whatever is on screen now
                 // is where the reader is.
                 landingID = nil
-                if let first = visibleIDs.min() { report(atEnd ? pages.indices.last ?? first : first) }
+                reportVisible()
             }
             .onChange(of: narrationPageID) { _, id in
+                // The next chapter can already be on screen when the voice
+                // reaches it: nothing scrolls, but the reader is in it now.
+                if let id, landingID == nil, visibleIDs.contains(id) { reportVisible() }
                 // The spoken line moved to another slice. On screen, its text
                 // view glides to it. A seek or chapter jump far away travels
                 // there first, and the follow waits until it has arrived.
-                guard let id, axis == .vertical, !visibleIDs.contains(id) else { return }
+                guard let id, axis == .vertical, placing == nil, !visibleIDs.contains(id) else { return }
                 travel(proxy, to: id, returnID: nil)
             }
             .onChange(of: pageIndex) { _, index in
@@ -165,6 +188,7 @@ struct ContinuousReaderContent: View {
                 // A pending return places the exact line itself; snapping
                 // the slice's top edge first was the jump before the glide.
                 if axis == .vertical, narrationReturnTarget != nil { return }
+                placing = nil
                 if landingID != nil {
                     // Still placing itself: go straight to the new page.
                     land(proxy, on: index, anchor: anchor)
@@ -216,6 +240,7 @@ struct ContinuousReaderContent: View {
         // A deliberate move owns the scroll from here: what it brings on
         // screen is the reader's position.
         landingID = nil
+        placing = nil
         let reference = leadingID ?? pageIndex
         let forward = id > (visibleIDs.max() ?? reference)
         let neighbour = min(max(forward ? id - 1 : id + 1, 0), max(pages.count - 1, 0))
@@ -251,6 +276,26 @@ struct ContinuousReaderContent: View {
         proxy.scrollTo(id, anchor: anchor)
     }
 
+    /// Reports where the reader is from the slices on screen.
+    private func reportVisible() {
+        guard let id = Self.position(visible: visibleIDs, atEnd: atEnd, narration: narrationPageID, pages: pages) else { return }
+        report(id)
+    }
+
+    /// The slice that counts as the reader's position: the one at the leading edge, or the
+    /// last one at the end of the column. While the column follows the voice, the spoken line
+    /// is centred and the last lines of the previous chapter can stay above it: the reader is
+    /// in the chapter being read, not in the one that is leaving the screen.
+    static func position(visible: Set<Int>, atEnd: Bool, narration: Int?, pages: [ReaderPage]) -> Int? {
+        guard let first = visible.min() else { return nil }
+        if let narration, visible.contains(narration),
+           pages.indices.contains(first), pages.indices.contains(narration),
+           pages[first].chapterIndex < pages[narration].chapterIndex {
+            return pages.firstIndex { $0.chapterIndex == pages[narration].chapterIndex && visible.contains($0.id) }
+        }
+        return atEnd ? pages.indices.last ?? first : first
+    }
+
     private func report(_ id: Int) {
         // Ignore stale visibility reports while an explicit range jump is
         // materializing its lazy text view. The one-shot request owns it.
@@ -270,6 +315,10 @@ struct ContinuousReaderContent: View {
                                        motion: armedReturn.motion)
     }
 
+    private func endsChapter(_ page: ReaderPage) -> Bool {
+        pages.indices.contains(page.id + 1) && pages[page.id + 1].chapterIndex != page.chapterIndex
+    }
+
     @ViewBuilder
     private var slices: some View {
         ForEach(pages) { page in
@@ -280,7 +329,7 @@ struct ContinuousReaderContent: View {
                 horizontalInset: style.margin,
                 fillsProposedHeight: axis == .horizontal,
                 accessibilityLabel: "\(page.chapterTitle), part \(page.pageIndexInChapter + 1) of \(max(page.pagesInChapter, 1))",
-                narrationFollowRange: travelID == nil && page.id == narrationPageID ? narrationRange : nil,
+                narrationFollowRange: travelID == nil && placing == nil && page.id == narrationPageID ? narrationRange : nil,
                 scrollRequest: scrollRequest(for: page),
                 animatesFollow: settled,
                 onScrollRequestHandled: { id in
@@ -289,7 +338,7 @@ struct ContinuousReaderContent: View {
                     narrationReturnTarget = nil
                     // The page index was moved to the line's slice without
                     // scrolling; report the slice really at the top again.
-                    if let first = visibleIDs.min() { report(atEnd ? pages.indices.last ?? first : first) }
+                    reportVisible()
                 },
                 onWordTap: { offset in onWordTap(page.chapterIndex, offset) },
                 onHighlight: { range, color in onHighlight(page.chapterIndex, range, color) },
@@ -301,7 +350,8 @@ struct ContinuousReaderContent: View {
             // slice that ends a paragraph; a slice that continues one keeps it.
             .padding(.bottom, axis == .vertical && !page.continuesParagraph ? style.lineSpacing : 0)
             // Breathing room before each new chapter in the vertical column.
-            .padding(.top, axis == .vertical && page.pageIndexInChapter == 0 && page.id > 0 ? 48 : 0)
+            // It belongs to the slice before, so a chapter's first page starts at its title.
+            .padding(.bottom, axis == .vertical && endsChapter(page) ? 48 : 0)
             .overlay(alignment: .trailing) {
                 if axis == .horizontal {
                     Rectangle()

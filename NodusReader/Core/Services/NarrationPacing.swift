@@ -39,7 +39,7 @@ enum NarrationPacing {
     /// space between them, so the reader still highlights the original text.
     static func joiningShortSentences(_ ranges: [NSRange], in text: NSString) -> [NSRange] {
         func isShort(_ range: NSRange) -> Bool {
-            text.substring(with: range).split(whereSeparator: \.isWhitespace).count <= shortSentenceWords
+            spokenWords(in: text.substring(with: range)) <= shortSentenceWords
         }
         func sameParagraph(_ first: NSRange, _ second: NSRange) -> Bool {
             let start = NSMaxRange(first)
@@ -50,6 +50,15 @@ enum NarrationPacing {
         func joined(_ first: NSRange, _ second: NSRange) -> NSRange? {
             let union = NSRange(location: first.location, length: NSMaxRange(second) - first.location)
             return sameParagraph(first, second) && union.length <= maximumJoinedLength ? union : nil
+        }
+
+        /// Chinese and Japanese do not put spaces between words, which average
+        /// a little under two characters.
+        func spokenWords(in sentence: String) -> Int {
+            let ideographs = sentence.unicodeScalars.count {
+                (0x3040...0x30FF).contains($0.value) || (0x3400...0x9FFF).contains($0.value)
+            }
+            return ideographs > 0 ? (ideographs + 1) / 2 : sentence.split(whereSeparator: \.isWhitespace).count
         }
 
         var result: [NSRange] = []
@@ -75,19 +84,19 @@ enum NarrationPacing {
     /// the dialogue changes speaker and most at a new paragraph.
     static func pause(after current: String, before next: String, newParagraph: Bool) -> TimeInterval {
         if newParagraph { return 0.55 }
-        let closers: Set<Character> = ["\u{201D}", "\u{2019}", "\u{BB}", "\"", "'", ")", "]"]
+        let closers: Set<Character> = ["\u{201D}", "\u{2019}", "\u{BB}", "\"", "'", ")", "]", "」", "』", "）"]
         let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
         let endsInQuote = trimmed.last.map { closers.contains($0) } ?? false
         let core = String(trimmed.reversed().drop { closers.contains($0) }.reversed())
         var pause: TimeInterval
         if core.hasSuffix("\u{2026}") || core.hasSuffix("...") { pause = 0.50 }
-        else if core.hasSuffix("?") { pause = 0.38 }
-        else if core.hasSuffix("!") { pause = 0.36 }
-        else if core.hasSuffix(":") || core.hasSuffix(";") { pause = 0.25 }
-        else if core.hasSuffix(",") { pause = 0.18 }
+        else if core.hasSuffix("?") || core.hasSuffix("？") { pause = 0.38 }
+        else if core.hasSuffix("!") || core.hasSuffix("！") { pause = 0.36 }
+        else if [":", ";", "：", "；"].contains(where: core.hasSuffix) { pause = 0.25 }
+        else if [",", "，", "、"].contains(where: core.hasSuffix) { pause = 0.18 }
         else { pause = 0.30 }
         let opensQuote = next.trimmingCharacters(in: .whitespacesAndNewlines).first
-            .map { "\u{201C}\u{AB}\"".contains($0) } ?? false
+            .map { "\u{201C}\u{AB}\"「『".contains($0) } ?? false
         if endsInQuote && opensQuote { pause += 0.10 }
         return pause
     }

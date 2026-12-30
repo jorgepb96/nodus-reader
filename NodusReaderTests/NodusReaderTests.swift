@@ -2136,8 +2136,8 @@ func convertedPhonon40SpanishBundleNarratesSpanish() async throws {
 /// with PhononCore's exporter, then load and speak. Opt in with
 /// `TEST_RUNNER_NODUS_HF_TOKEN_FILE=<path>`; downloads about 130 MB per model.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["NODUS_HF_TOKEN_FILE"] != nil),
-      .timeLimit(.minutes(30)),
-      arguments: ["phonon-40m-es", "phonon-40m-multilingual"])
+      .timeLimit(.minutes(30)), .serialized,
+      arguments: PhononOnDeviceConversion.specs.map(\.modelID))
 func phonon40ConvertsOnDevice(modelID: String) async throws {
     let spec = try #require(PhononOnDeviceConversion.spec(forModelID: modelID))
     let tokenFile = try #require(ProcessInfo.processInfo.environment["NODUS_HF_TOKEN_FILE"])
@@ -2153,12 +2153,15 @@ func phonon40ConvertsOnDevice(modelID: String) async throws {
     #expect(!FileManager.default.fileExists(atPath: work.path), "downloaded weights are removed")
     #expect(PhononModels.isInstalled(at: destination))
     let languages = ModelManager.phononBundleLanguages(at: destination)
-    let phonon = try await Phonon.load(models: destination, language: .spanish)
+    let code = spec.voiceLanguages?.first ?? "es"
+    let phonon = try await Phonon.load(models: destination, language: phononLanguage(code))
+    #expect((PhononModels.sentenceTokens(at: destination) ?? 0) >= ModelManager.phononSentenceTokens)
     #expect(phonon.voices.count == spec.voices.count)
 
     // (voice, language, text): every language the bundle speaks gets a sentence.
     var checks: [(String, PhononTTS.Language, String)] = [
-        ("Alba", .spanish, "Hola, esto es una prueba de lectura en voz alta.")
+        (code == "es" ? "Alba" : try #require(spec.voices.first).name,
+         phononLanguage(code), try #require(phononSampleSentences[code]))
     ]
     if spec.voiceLanguages == nil {
         #expect(Set(languages) == ["en", "es", "fr", "de", "pt"])
@@ -2167,7 +2170,7 @@ func phonon40ConvertsOnDevice(modelID: String) async throws {
         checks.append((french.name, .french, "Bonjour, ceci est un essai de lecture à voix haute."))
         checks.append((english.name, .english, "Hello, this is a read-aloud test."))
     } else {
-        #expect(languages == ["es"])
+        #expect(languages == [code])
     }
     for (voice, language, text) in checks {
         // Accented names (Noémie, Lucía-Sol) may be stored decomposed by the file system.
@@ -2178,6 +2181,80 @@ func phonon40ConvertsOnDevice(modelID: String) async throws {
         #expect(Double(samples.count) / Phonon.sampleRate > 1.2, "\(voice) produced too little audio")
         #expect(samples.contains { abs($0) > 0.01 })
     }
+}
+
+private func phononLanguage(_ code: String) -> PhononTTS.Language {
+    PhononTTS.Language(rawValue: code) ?? .none
+}
+
+private let phononSampleSentences = [
+    "es": "Hola, esto es una prueba de lectura en voz alta.",
+    "fr": "Bonjour, ceci est un essai de lecture à voix haute.",
+    "de": "Guten Tag, dies ist ein Test zum Vorlesen eines Buches.",
+    "pt": "Bom dia, este é um teste de leitura em voz alta.",
+    "it": "Buongiorno, questa è una prova di lettura ad alta voce.",
+    "nl": "Goedemorgen, dit is een test om een boek voor te lezen.",
+    "pl": "Dzień dobry, to jest próba czytania książki na głos.",
+    "sv": "God morgon, det här är ett test av högläsning.",
+    "no": "God morgen, dette er en test av høytlesning.",
+    "fi": "Hyvää huomenta, tämä on ääneen lukemisen koe.",
+    "ar": "صباح الخير، هذا اختبار للقراءة بصوت عال.",
+    "hi": "नमस्ते, यह किताब को ज़ोर से पढ़ने की एक परीक्षा है।",
+    "ja": "おはようございます。これは本を朗読するテストです。",
+    "ko": "안녕하세요, 이것은 책을 소리 내어 읽는 시험입니다.",
+]
+
+/// Every language Gradium trained a checkpoint for is offered, pinned, with its own voices
+/// and folder, and a bundle from disk goes to the model of its language.
+@Test
+@MainActor
+func phonon40OffersEveryPublishedLanguage() throws {
+    let codes = ["fr", "de", "pt", "it", "nl", "pl", "sv", "no", "fi", "ar", "hi", "ja", "ko"]
+    #expect(PhononOnDeviceConversion.singleLanguage.map(\.modelID) == codes.map { "phonon-40m-\($0)" })
+    let catalog = ModelManager.catalogModels
+    var folders: Set<String> = []
+    for code in codes + ["es"] {
+        let id = "phonon-40m-\(code)"
+        let spec = try #require(PhononOnDeviceConversion.spec(forModelID: id))
+        #expect(spec.revision.count == 40)
+        #expect(spec.checkpointFiles.map(\.path) == ["config.json", "tokenizer.json", "model.safetensors"])
+        #expect((spec.checkpointFiles + spec.voices.map { .init(path: $0.file, bytes: $0.bytes, sha256: $0.sha256) })
+            .allSatisfy { $0.bytes > 0 && $0.sha256.count == 64 })
+        #expect(Set(spec.voices.map(\.name)).count == spec.voices.count)
+        let model = try #require(catalog.first { $0.id == id })
+        #expect(model.requiresAcceptedLicense)
+        #expect(model.phononLanguage.rawValue == code)
+        #expect(model.voices.count >= 5)
+        #expect(model.voices.allSatisfy { VoiceCatalog.languageCode($0.language) == code })
+        #expect(Set(model.metadata.languages.compactMap { VoiceCatalog.languageCode($0) }) == [code])
+        #expect(ModelManager.phononModelID(forBundleLanguages: [code]) == id)
+        folders.insert(ModelManager.directory(forModelID: id, engine: .phonon).lastPathComponent)
+    }
+    #expect(folders.count == 14)
+    // Models installed by earlier builds stay where they are.
+    #expect(ModelManager.directory(forModelID: "phonon-31m-en", engine: .phonon).lastPathComponent == "Phonon")
+    #expect(folders.contains("Phonon-40m-es"))
+    #expect(ModelManager.directory(forModelID: "phonon-40m-multilingual", engine: .phonon).lastPathComponent == "Phonon-40m-multilingual")
+    #expect(ModelManager.phononModelID(forBundleLanguages: ["en"]) == "phonon-31m-en")
+    #expect(ModelManager.phononModelID(forBundleLanguages: []) == "phonon-31m-en")
+    #expect(ModelManager.phononModelID(forBundleLanguages: ["en", "fr"]) == "phonon-40m-multilingual")
+}
+
+/// The system names Norwegian `nb`; Phonon's voices say `no`.
+@Test
+@MainActor
+func norwegianBooksMatchNorwegianVoices() {
+    for code in ["no", "nb", "nn", "nb-NO", "no-NO"] { #expect(VoiceCatalog.languageCode(code) == "no") }
+    #expect(VoiceCatalog.languageCode("nl-NL") == "nl")
+}
+
+/// The new narration languages end sentences with their own marks.
+@Test
+func sentencesSplitInEveryNarrationLanguage() {
+    #expect(SentenceTokenizer.sentences(from: "彼は笑った。彼女は泣いた。本当？") == ["彼は笑った。", "彼女は泣いた。", "本当？"])
+    #expect(SentenceTokenizer.sentences(from: "वह हँसा। वह रोई।") == ["वह हँसा।", "वह रोई।"])
+    #expect(SentenceTokenizer.sentences(from: "هل جاء؟ نعم جاء.") == ["هل جاء؟", "نعم جاء."])
+    #expect(SentenceTokenizer.sentences(from: "그는 웃었다. 그녀는 울었다.") == ["그는 웃었다.", "그녀는 울었다."])
 }
 
 @Test
@@ -3108,8 +3185,46 @@ func sentencesKeepAbbreviationsInitialsAndDialogueTags() {
             == ["\"Is it you?\" he asked.", "\"Yes,\" said Mrs. Westenra."])
     #expect(SentenceTokenizer.sentences(from: "\"I don't know!\" cried Lucy. She wept.")
             == ["\"I don't know!\" cried Lucy.", "She wept."])
+    // A name or "I" starts the tag with a capital (TestFlight, build 80).
+    #expect(SentenceTokenizer.sentences(from: "“Wait!” Harry said. “Is it true?” I asked.")
+            == ["“Wait!” Harry said.", "“Is it true?” I asked."])
+    #expect(SentenceTokenizer.sentences(from: "\"Why?\" Mr. Smith asked. \"Who?\" the man said.")
+            == ["\"Why?\" Mr. Smith asked.", "\"Who?\" the man said."])
+    // A line break inside a sentence.
+    #expect(SentenceTokenizer.sentences(from: "He walked down the long road\nand never looked back.")
+            == ["He walked down the long road and never looked back."])
+    // Real boundaries stay.
+    #expect(SentenceTokenizer.sentences(from: "“Is it true?” Harry looked up.") == ["“Is it true?”", "Harry looked up."])
+    #expect(SentenceTokenizer.sentences(from: "He walked down the road.\nand then\n\nnothing").count == 3)
+    #expect(SentenceTokenizer.sentences(from: "The Boy Who\nLived").count == 2)
     // Real boundaries stay.
     #expect(SentenceTokenizer.sentences(from: "Chapter 1. The End") == ["Chapter 1.", "The End"])
     #expect(SentenceTokenizer.sentences(from: "—¡Válgame Dios! —dijo Sancho—. ¿No le dije yo?").count == 2)
 }
 
+@Test
+func narratedSentencesSpeakLineBreaksAsSpaces() {
+    let text = "He walked down the long road\nand never looked back. Then it rained."
+    let sentences = PlaybackController.buildSentences(from: [ExtractedChapter(id: 0, title: "One", text: text)])
+    #expect(sentences.map(\.text) == ["He walked down the long road and never looked back.", "Then it rained."])
+    #expect(sentences[0].chapterLength == (sentences[0].text as NSString).length)
+}
+
+
+/// Phonon bundles exported for 48 tokens cut long sentences and pause where nothing asks for
+/// it (TestFlight, build 80): they are offered an update; the current export is not.
+@Test
+func phononBundlesThatCutLongSentencesAreOfferedAnUpdate() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("phonon-bundle-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    func write(_ tokens: Int) throws {
+        try Data(#"{"built": 1, "files": [], "prefill_len": \#(tokens)}"#.utf8)
+            .write(to: folder.appendingPathComponent("bundle.json"))
+    }
+    #expect(!ModelManager.cutsLongSentences(at: folder), "Nothing installed")
+    try write(48)
+    #expect(ModelManager.cutsLongSentences(at: folder))
+    try write(200)
+    #expect(!ModelManager.cutsLongSentences(at: folder))
+}

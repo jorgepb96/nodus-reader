@@ -391,16 +391,20 @@ extension ReaderMacSelectableView {
             .offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
         let rect = textView.convert(line, to: document)
         let visible = scroll.contentView.documentVisibleRect
-        guard visible.height > 0 else { return false }
-        let maximum = max(0, document.bounds.height - visible.height)
-        let target = min(maximum, max(0, rect.midY - visible.height * 0.5))
+        // The reader's bars cover the edges of the scroll view: only what they leave is the
+        // reading area. Ignoring them hid the first lines of a chapter under the header.
+        let insets = scroll.contentInsets
+        let height = visible.height - insets.top - insets.bottom
+        guard height > 0 else { return false }
+        let maximum = max(-insets.top, document.bounds.height - visible.height + insets.bottom)
+        let target = min(maximum, max(-insets.top, rect.midY - height * 0.5 - insets.top))
         let animator = ReaderScrollAnimator.animator(for: scroll)
         if let heading = animator.destination, abs(heading - target) <= 1 { return true }
         // The same central band as on iOS: a line already there never moves.
-        let position = (rect.midY - visible.minY) / visible.height
+        let position = (rect.midY - visible.minY - insets.top) / height
         guard !readerFollowBand.contains(position) else { return true }
         guard abs(target - visible.minY) > 1 else { return true }
-        animator.scroll(to: target, motion: motion, viewport: visible.height)
+        animator.scroll(to: target, motion: motion, viewport: height)
         return true
     }
 }

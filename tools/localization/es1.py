@@ -40,7 +40,7 @@ ES = {
 "Aa": "Aa",
 "About": "Acerca de",
 "About 210 MB download": "Descarga de unos 210 MB",
-"About 300 MB download": "Descarga de unos 300 MB",
+"About 120 MB download": "Descarga de unos 120 MB",
 "About Nodus Reader": "Acerca de Nodus Reader",
 "Accent": "Acento",
 "Add %lld Books": "Añadir %lld libros",

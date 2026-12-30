@@ -346,7 +346,7 @@ struct ReaderView: View {
             // The spoken word changes several times a second: only the pages
             // read it, so the reader's sheets, player and menus are not rebuilt
             // with every word.
-            NarrationRangeReader(active: narrationActive) { narrationChapter, narrationSentence, narrationWord in
+            NarrationRangeReader(active: narrationActive) { narrationChapter, narrationSentence, narrationWord, narrationOffset in
             PaginatedReaderContent(
                 book: book,
                 chapters: chapters,
@@ -360,6 +360,7 @@ struct ReaderView: View {
                 narrationChapterIndex: narrationChapter,
                 narrationSentenceRange: narrationSentence,
                 narrationWordRange: narrationWord,
+                narrationOffset: narrationOffset,
                 searchRanges: search.isPresented ? search.rangesByChapter : [:],
                 currentSearchMatch: search.isPresented ? search.currentMatch : nil,
                 columns: paginationColumns,
@@ -1555,11 +1556,12 @@ private struct MacReaderKeyboardNavigation: NSViewRepresentable {
 private struct NarrationRangeReader<Content: View>: View {
     @Environment(PlaybackController.self) private var playback
     let active: Bool
-    @ViewBuilder let content: (_ chapter: Int?, _ sentence: NSRange?, _ word: NSRange?) -> Content
+    @ViewBuilder let content: (_ chapter: Int?, _ sentence: NSRange?, _ word: NSRange?, _ offset: Int?) -> Content
 
     var body: some View {
         content(active ? playback.chapterIndex : nil,
                 active ? playback.currentSentenceChapterRange : nil,
-                active ? playback.currentWordChapterRange : nil)
+                active ? playback.currentWordChapterRange : nil,
+                active ? playback.currentChapterOffset : nil)
     }
 }

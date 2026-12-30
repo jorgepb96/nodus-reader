@@ -6,7 +6,7 @@
 |---|---|---|
 | `NodusReader` | App, `supportedDestinations: [iOS, macOS]` | The shipping app for iPhone, iPad and Mac |
 | `DesignSystem` | Local Swift package | Tokens, themes, marks, typography, shared visual components |
-| `PhononTTS` | Local Swift package | Vendored `ptts` 0.4.1 Swift runtime; downloads `PhononCore.xcframework` from the pinned GitHub release; contains no model weights |
+| `PhononTTS` | Local Swift package | Vendored `ptts` 0.10.2 Swift runtime; downloads `PhononCore.xcframework` from the pinned GitHub release; contains no model weights |
 | `NodusReaderShare` | iOS app extension | Share Extension that stages files in the App Group inbox |
 | `NodusReaderTests` | Unit/integration tests | Swift Testing, in-memory SwiftData, real fixture EPUB/PDF files |
 | `NodusReaderUITests` | UI tests | Black-box flows and screenshot capture |

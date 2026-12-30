@@ -45,6 +45,10 @@ struct PaginatedReaderContent: View {
     let narrationChapterIndex: Int?
     let narrationSentenceRange: NSRange?
     let narrationWordRange: NSRange?
+    /// Where the voice is in the chapter: the spoken word, or the point a sentence is
+    /// about to resume from. The follow uses it, so it never goes back to the
+    /// beginning of a long sentence, nor stays on the page where one began.
+    let narrationOffset: Int?
     /// Find results by chapter, and the one the reader is on.
     let searchRanges: [Int: [NSRange]]
     let currentSearchMatch: ReaderSearchMatch?
@@ -65,6 +69,9 @@ struct PaginatedReaderContent: View {
 
     @State private var pages: [ReaderPage] = []
     @State private var generation = UUID()
+    /// The book was last shown page by page: a column that replaces it when narration
+    /// starts opens with that page where it was.
+    @State private var pagesShown = false
     @State private var builtKey = ""
     /// Layout signature and style of the pages on screen, and whether they
     /// cover the whole book or only the chapter laid out first.
@@ -98,7 +105,7 @@ struct PaginatedReaderContent: View {
     private var narrationScrollRange: NSRange? {
         guard followNarration, typography.autoScrollNarration, flow == .scrollVertical,
               navigationTarget == nil else { return nil }
-        return narrationWordRange ?? narrationSentenceRange
+        return narrationOffset.map { NSRange(location: $0, length: 1) }
     }
 
     /// Pages shown side by side: the Mac spread in paged mode, otherwise one.
@@ -156,12 +163,14 @@ struct PaginatedReaderContent: View {
                         narrationRange: narrationScrollRange,
                         narrationReturnTarget: $narrationReturnTarget,
                         narrationBottomPadding: usesNarrationScrolling ? proxy.size.height * 0.6 : 0,
+                        opensInPlace: pagesShown,
                         highlightsProvider: highlights(for:),
                         onWordTap: onWordTap,
                         onHighlight: onHighlight,
                         onNote: onNote
                     )
                     .id(layoutGeneration)
+                    .onAppear { pagesShown = false }
                 } else {
                     #if os(macOS)
                     MacPageSpread(
@@ -173,6 +182,7 @@ struct PaginatedReaderContent: View {
                         onHighlight: onHighlight,
                         onNote: onNote
                     )
+                    .onAppear { pagesShown = true }
                     #else
                     PageCurlReader(
                         pages: pages,
@@ -189,6 +199,7 @@ struct PaginatedReaderContent: View {
                     // is created, so a page-turn or Reduce Motion change
                     // rebuilds it.
                     .id(pageTurn)
+                    .onAppear { pagesShown = true }
                     #endif
                 }
             }
@@ -211,7 +222,7 @@ struct PaginatedReaderContent: View {
             applyNavigationTarget()
             if navigationTarget == nil { followNarrationIfNeeded() }
         }
-        .onChange(of: narrationSentenceRange) { _, _ in
+        .onChange(of: narrationOffset) { _, _ in
             followNarrationIfNeeded()
         }
         .onChange(of: narrationChapterIndex) { _, _ in
@@ -574,26 +585,27 @@ struct PaginatedReaderContent: View {
         guard navigationTarget == nil || appliedNavigationID == navigationTarget?.id,
               followNarration,
               let narrationChapterIndex,
-              let narrationSentenceRange,
+              let narrationOffset,
               !pages.isEmpty else { return }
-        guard pageInfo.chapterIndex != narrationChapterIndex ||
-              !pageContainsCurrentNarration() else { return }
+        guard !visiblePagesContainNarration() else { return }
         if let index = pages.firstIndex(where: { page in
             page.chapterIndex == narrationChapterIndex &&
-            narrationSentenceRange.location >= page.chapterStartOffset &&
-            narrationSentenceRange.location < max(page.chapterEndOffset, page.chapterStartOffset + 1)
+            narrationOffset >= page.chapterStartOffset &&
+            narrationOffset < max(page.chapterEndOffset, page.chapterStartOffset + 1)
         }) {
             pageIndex = index
         }
     }
 
-    private func pageContainsCurrentNarration() -> Bool {
-        guard let narrationChapterIndex, let narrationSentenceRange,
-              pages.indices.contains(pageIndex) else { return false }
-        let page = pages[pageIndex]
-        return page.chapterIndex == narrationChapterIndex &&
-            narrationSentenceRange.location >= page.chapterStartOffset &&
-            narrationSentenceRange.location < max(page.chapterEndOffset, page.chapterStartOffset + 1)
+    /// Whether the spoken word is on a page already shown. Both pages of the Mac spread
+    /// count: turning to the right-hand page as the voice reached it slid the spread by one.
+    private func visiblePagesContainNarration() -> Bool {
+        guard let narrationChapterIndex, let narrationOffset, pages.indices.contains(pageIndex) else { return false }
+        return pages[pageIndex..<min(pageIndex + visibleColumns, pages.count)].contains { page in
+            page.chapterIndex == narrationChapterIndex &&
+            narrationOffset >= page.chapterStartOffset &&
+            narrationOffset < max(page.chapterEndOffset, page.chapterStartOffset + 1)
+        }
     }
 
     private func highlights(for page: ReaderPage) -> ReaderPageHighlights {

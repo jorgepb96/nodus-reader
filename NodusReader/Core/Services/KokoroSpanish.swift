@@ -80,10 +80,16 @@ enum KokoroSpanish {
     /// Mono 24 kHz samples for `text` in `voice` (for example `ef_dora`).
     static func synthesize(_ text: String, voice: String, engine: KokoroTTS,
                            bundle: URL) async throws -> [Float] {
+        try await synthesize(pieces: pieces(of: text), voice: voice, engine: engine, bundle: bundle)
+    }
+
+    /// Speaks phonemes already cut to size, in any language the model knows.
+    static func synthesize(pieces: [(text: String, phonemes: String)], voice: String, engine: KokoroTTS,
+                           bundle: URL) async throws -> [Float] {
         let processor = try textProcessor(bundle: bundle)
         let table = try voiceTable(voice, bundle: bundle)
         let rows = table.count / 256
-        let inputs = try pieces(of: text).enumerated().map { index, piece in
+        let inputs = try pieces.enumerated().map { index, piece in
             let result = KokoroPhonemeResult(phonemes: piece.phonemes)
             let row = max(0, min(rows - 1, result.utf16Count - 1))
             return try processor.prepare(

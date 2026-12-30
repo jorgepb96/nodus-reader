@@ -72,7 +72,8 @@ struct VoicesView: View {
     @FocusState private var modelLanguageSearchFocused: Bool
 
     private var selectedModelLanguages: Set<String> {
-        Set((try? JSONDecoder().decode([String].self, from: Data(modelLanguageFilterJSON.utf8))) ?? [])
+        Set((try? JSONDecoder().decode([String].self, from: Data(modelLanguageFilterJSON.utf8)))?
+            .compactMap { VoiceCatalog.languageCode($0) } ?? [])
     }
 
     private var availableModelLanguages: [String] {
@@ -786,23 +787,37 @@ struct VoicesView: View {
     private func modelActions(_ model: ModelManager.Model) -> some View {
         switch models.state(for: model) {
         case .installed:
-            HStack(spacing: 14) {
-                if models.isSelected(model) {
-                    Label("Voice engine selected", systemImage: "checkmark")
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 14) {
+                    if models.isSelected(model) {
+                        Label("Voice engine selected", systemImage: "checkmark")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                    } else {
+                        Button("Use this model") {
+                            models.selectModel(model)
+                        }
                         .font(.footnote.weight(.semibold))
+                        .buttonStyle(.plain)
                         .foregroundStyle(palette.accent)
-                } else {
-                    Button("Use this model") {
-                        models.selectModel(model)
+                        .accessibilityIdentifier("UseModel-\(model.id)")
                     }
-                    .font(.footnote.weight(.semibold))
-                    .buttonStyle(.plain)
-                    .foregroundStyle(palette.accent)
-                }
 
-                if model.engine != .system {
-                    Button("Delete", role: .destructive) { models.delete(model) }
-                        .font(.footnote).buttonStyle(.plain).foregroundStyle(palette.muted)
+                    if model.engine != .system {
+                        Button("Delete", role: .destructive) { models.delete(model) }
+                            .font(.footnote).buttonStyle(.plain).foregroundStyle(palette.muted)
+                    }
+                }
+                if models.hasUpdate(model) {
+                    Text("An update removes the pauses this model makes in the middle of long sentences.")
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Update model") { models.install(model) }
+                        .font(.footnote.weight(.semibold))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(palette.accent)
+                        .accessibilityIdentifier("UpdateModel-\(model.id)")
                 }
             }
         case .downloading(let progress):
@@ -917,7 +932,7 @@ struct VoicesView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Hugging Face account (optional)")
                 .font(.subheadline.weight(.medium))
-            Text("Kokoro 82M and Phonon 31M are public and need no account. Phonon 40M Multilingual and Spanish need an account that has accepted Gradium's conditions. Sign-in details and tokens are kept in this device's Keychain only and are never written to iCloud, the library or logs.")
+            Text("Kokoro 82M and Phonon 31M are public and need no account. The Phonon 40M models need an account that has accepted Gradium's conditions. Sign-in details and tokens are kept in this device's Keychain only and are never written to iCloud, the library or logs.")
                 .font(.caption)
                 .foregroundStyle(palette.muted)
                 .fixedSize(horizontal: false, vertical: true)

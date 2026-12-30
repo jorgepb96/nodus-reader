@@ -241,16 +241,17 @@ public final class VoiceCatalog {
     }
 
     /// The base language of a BCP-47 or POSIX code: `en` for `en-US`/`en_GB`,
-    /// `yue` for `yue-HK`.
+    /// `yue` for `yue-HK`. Norwegian books and voices come as `no`, `nb` or `nn`: all are `no`.
     public static func languageCode(_ code: String?) -> String? {
         guard let code, !code.isEmpty,
               let base = code.split(whereSeparator: { $0 == "-" || $0 == "_" }).first else { return nil }
-        return base.lowercased()
+        let language = base.lowercased()
+        return ["nb", "nn"].contains(language) ? "no" : language
     }
 
     public func voices(matchingLanguage code: String?) -> [Voice] {
         guard let normalized = Self.languageCode(code) else { return voices }
-        return voices.filter { $0.language.lowercased().hasPrefix(normalized) }
+        return voices.filter { Self.languageCode($0.language) == normalized }
     }
 
     public func setDefault(_ voice: Voice) {

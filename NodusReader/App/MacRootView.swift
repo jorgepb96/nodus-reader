@@ -15,6 +15,8 @@ struct MacRootView: View {
     @Query(sort: \LibraryCollection.sortIndex) private var collections: [LibraryCollection]
     @Query private var memberships: [CollectionMembership]
 
+    /// The book in the reader: `navigation.macReaderBookID`, one run loop turn later.
+    @State private var shownReaderBookID: UUID?
     @State private var searchText = ""
     @State private var detailPath = NavigationPath()
     @State private var showNewCollection = false
@@ -123,7 +125,7 @@ struct MacRootView: View {
                 .toolbarBackground(palette.background, for: .windowToolbar)
                 .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         } detail: {
-            if let bookID = navigation.macReaderBookID {
+            if let bookID = shownReaderBookID, navigation.macReaderBookID != nil {
                 MacReaderHost(bookID: bookID) { navigation.macReaderBookID = nil }
                     .environment(\.librarySidebarVisible, navigation.columnVisibility != .detailOnly)
                     .environment(\.toggleLibrarySidebar) {
@@ -180,7 +182,17 @@ struct MacRootView: View {
         .onChange(of: playback.hasActiveBook) { _, active in
             if !active { showPlayer = false }
         }
-        .onChange(of: navigation.macReaderBookID != nil, initial: true) { _, reading in
+        .onChange(of: navigation.macReaderBookID, initial: true) { _, bookID in
+            guard let bookID, shownReaderBookID == nil else {
+                shownReaderBookID = bookID
+                return
+            }
+            // Opening a book also changes its row. SwiftUI's Table applies that change at
+            // the end of the run loop's turn and aborts if the table is gone by then, so
+            // the reader takes its place one turn later.
+            DispatchQueue.main.async { shownReaderBookID = navigation.macReaderBookID }
+        }
+        .onChange(of: shownReaderBookID != nil, initial: true) { _, reading in
             if reading {
                 visibilityBeforeReader = navigation.columnVisibility
                 navigation.columnVisibility = .detailOnly

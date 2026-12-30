@@ -95,7 +95,7 @@ final class ModelManager {
         case downloading(Double)
         case paused(Double)
         case loading
-        /// Building the Core ML bundle on this device (Phonon 40M Spanish).
+        /// Building the Core ML bundle on this device (Phonon 40M).
         case converting
         case installed
         case failed(String)
@@ -137,7 +137,12 @@ final class ModelManager {
     @ObservationIgnored private var engineLoadTask: Task<Void, Never>?
     @ObservationIgnored private var engineLoadToken = UUID()
 
-    @ObservationIgnored private var kokoro: KokoroTTS?
+    @ObservationIgnored private var kokoro: KokoroTTS? {
+        didSet { if kokoro == nil { kokoroEnglish = nil } }
+    }
+    /// Reads the English words inside Chinese text; released with the engine,
+    /// because it holds MLX memory.
+    @ObservationIgnored private var kokoroEnglish: UncheckedSendableBox<KokoroMisakiPhonemizer>?
     /// The loaded Kokoro runs on the CPU only (see `kokoroComputePolicy`).
     @ObservationIgnored private var kokoroIsCPUOnly = false
     @ObservationIgnored private var phonon: Phonon? {
@@ -183,13 +188,10 @@ final class ModelManager {
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("NodusReader/Models/Phonon", isDirectory: true)
 
-    nonisolated private static let phonon40SpanishDirectory = FileManager.default
-        .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("NodusReader/Models/Phonon-40m-es", isDirectory: true)
-
-    nonisolated private static let phonon40MultilingualDirectory = FileManager.default
-        .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("NodusReader/Models/Phonon-40m-multilingual", isDirectory: true)
+    /// "Phonon-40m-es", "Phonon-40m-fr"…: one folder per converted checkpoint.
+    nonisolated private static let phonon40Directories: [URL] = PhononOnDeviceConversion.specs.map {
+        directory(forModelID: $0.modelID, engine: .phonon)
+    }
 
     nonisolated private static let mingDirectory = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -217,17 +219,14 @@ final class ModelManager {
     static let phonon40SpanishID = "phonon-40m-es"
     static let phonon40MultilingualID = "phonon-40m-multilingual"
 
-    /// Each model keeps its own folder, so the English and Spanish Phonon
-    /// checkpoints can both be installed.
+    /// Each model keeps its own folder, so several Phonon checkpoints can be installed.
     nonisolated static func directory(forModelID id: String, engine: Engine) -> URL {
         switch engine {
         case .kokoro: kokoroCacheDirectory
         case .phonon:
-            switch id {
-            case phonon40SpanishID: phonon40SpanishDirectory
-            case phonon40MultilingualID: phonon40MultilingualDirectory
-            default: phononDirectory
-            }
+            id.hasPrefix("phonon-40m-")
+                ? modelsDirectory.appendingPathComponent("Phonon-" + id.dropFirst("phonon-".count), isDirectory: true)
+                : phononDirectory
         case .system: modelsDirectory.appendingPathComponent("system-unused")
         case .ming: mingDirectory
         case .qwen: QwenModels.directory
@@ -239,11 +238,16 @@ final class ModelManager {
         Self.directory(forModelID: model.id, engine: model.engine)
     }
 
-    /// Pinned Hugging Face revision used for the public Phonon 31M Core ML bundle.
-    /// The bundle's own `bundle.json` verifies the size and SHA-256 of every file.
+    /// Gradium's own Core ML export of the public Phonon 31M (v0.10.2), byte for byte: its
+    /// `bundle.json` is the one in their release zip, and verifies the size and SHA-256 of
+    /// every file.
     static let phononBundleBase = URL(string:
-        "https://huggingface.co/mosiah/phonon-31m-en-coreml/resolve/0a2596e9154f0340005b6445514fdd57f7bc9ddb"
+        "https://huggingface.co/HydroLabs/phonon-31m-en-coreml/resolve/b197f65c1f7356da1ee3e8c2740061a74cbfb8c9"
     )!
+
+    /// Bundles made before build 81 cut any sentence of more than 48 tokens and spoke the
+    /// pieces as separate sentences: a pause of about 0.7 s with no punctuation there.
+    static let phononSentenceTokens = 200
 
     let models: [Model] = ModelManager.catalogModels
 
@@ -252,8 +256,8 @@ final class ModelManager {
             id: "kokoro-82m",
             engine: .kokoro,
             name: "Kokoro 82M",
-            detail: String(localized: "Expressive narration in American and British English (28 voices) and Spanish (3 voices)."),
-            language: String(localized: "English, Spanish"),
+            detail: String(localized: "Expressive narration in American and British English (28 voices), Mandarin Chinese (7 voices) and Spanish (3 voices)."),
+            language: String(localized: "English, Mandarin Chinese, Spanish"),
             sizeText: String(localized: "About 210 MB download"),
             license: "Apache-2.0",
             source: URL(string: "https://huggingface.co/mattmireles/kokoro-coreml")!,
@@ -272,9 +276,9 @@ final class ModelManager {
             name: "Phonon 31M",
             detail: String(localized: "Streaming English speech with nine built-in voices."),
             language: String(localized: "English"),
-            sizeText: String(localized: "About 300 MB download"),
+            sizeText: String(localized: "About 120 MB download"),
             license: "Apache-2.0",
-            source: URL(string: "https://huggingface.co/mosiah/phonon-31m-en-coreml")!,
+            source: URL(string: "https://huggingface.co/HydroLabs/phonon-31m-en-coreml")!,
             voices: ModelManager.phononVoices,
             availability: .available
         ),
@@ -292,7 +296,7 @@ final class ModelManager {
             availability: .available,
             requiresAcceptedLicense: true,
             phononLanguage: .english,
-            installNote: String(localized: "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 150 MB to download and 230 MB installed. Each voice reads in its own language. For non-commercial use under CC BY-NC 4.0.")
+            installNote: String(localized: "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 150 MB to download and 260 MB installed. Each voice reads in its own language. For non-commercial use under CC BY-NC 4.0.")
         ),
         Model(
             id: ModelManager.phonon40SpanishID,
@@ -307,9 +311,9 @@ final class ModelManager {
             availability: .available,
             requiresAcceptedLicense: true,
             phononLanguage: .spanish,
-            installNote: String(localized: "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 130 MB to download and 200 MB installed. For non-commercial use under CC BY-NC 4.0.")
+            installNote: String(localized: "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 130 MB to download and 240 MB installed. For non-commercial use under CC BY-NC 4.0.")
         )
-    ] + [ModelManager.qwenModel, ModelManager.linnetModel] + ModelManager.macOnlyModels }
+    ] + [ModelManager.qwenModel, ModelManager.linnetModel] + ModelManager.phonon40LanguageModels + ModelManager.macOnlyModels }
 
     init(voices: VoiceCatalog,
          audioCache: NarrationAudioCache = NarrationAudioCache(),
@@ -336,8 +340,7 @@ final class ModelManager {
         #endif
         Self.excludeFromBackup(Self.kokoroCacheDirectory)
         Self.excludeFromBackup(Self.phononDirectory)
-        Self.excludeFromBackup(Self.phonon40SpanishDirectory)
-        Self.excludeFromBackup(Self.phonon40MultilingualDirectory)
+        Self.phonon40Directories.forEach(Self.excludeFromBackup)
         Self.excludeFromBackup(Self.mingDirectory)
         Self.excludeFromBackup(QwenModels.directory)
         Self.excludeFromBackup(QwenModels.voiceCache)
@@ -459,6 +462,16 @@ final class ModelManager {
         }
     }
 
+    /// An installed Phonon bundle that still cuts long sentences: installing it again fixes it.
+    /// It keeps narrating meanwhile, and until the new one is complete.
+    func hasUpdate(_ model: Model) -> Bool {
+        model.engine == .phonon && isInstalled(model) && Self.cutsLongSentences(at: directory(for: model))
+    }
+
+    nonisolated static func cutsLongSentences(at directory: URL) -> Bool {
+        PhononModels.sentenceTokens(at: directory).map { $0 < phononSentenceTokens } ?? false
+    }
+
     /// Every pinned file is present at its size (each was hash-checked when
     /// it was downloaded).
     nonisolated private static func mingCheckpointIsComplete(at directory: URL) -> Bool {
@@ -510,8 +523,7 @@ final class ModelManager {
         var summary = StorageSummary()
         let sizes = await Task.detached(priority: .utility) {
             (Self.directorySize(Self.kokoroCacheDirectory),
-             Self.directorySize(Self.phononDirectory) + Self.directorySize(Self.phonon40SpanishDirectory)
-                + Self.directorySize(Self.phonon40MultilingualDirectory),
+             Self.phonon40Directories.reduce(Self.directorySize(Self.phononDirectory)) { $0 + Self.directorySize($1) },
              Self.directorySize(Self.mingDirectory) + Self.directorySize(StudioVoiceStore.directory),
              Self.directorySize(QwenModels.directory) + Self.directorySize(QwenModels.voiceCache)
                 + Self.directorySize(QwenModels.stagingDirectory))
@@ -782,14 +794,13 @@ final class ModelManager {
             return
         }
         let engine = detected.engine
-        // A Phonon bundle says which languages its checkpoint speaks: Spanish
-        // goes to Phonon 40M Spanish, anything else to Phonon 31M English.
+        // A Phonon bundle says which languages its checkpoint speaks: French goes to
+        // Phonon 40M French, several to Multilingual, anything else to Phonon 31M English.
         let modelID: String
         switch engine {
         case .kokoro: modelID = "kokoro-82m"
         case .phonon:
-            modelID = detected.languages == ["es"] ? Self.phonon40SpanishID
-                : detected.languages.count > 1 ? Self.phonon40MultilingualID : "phonon-31m-en"
+            modelID = Self.phononModelID(forBundleLanguages: detected.languages)
         case .system, .ming, .qwen, .linnet: return
         }
         guard let model = models.first(where: { $0.id == modelID }) else { return }
@@ -843,6 +854,11 @@ final class ModelManager {
             errorMessage = message
         }
         await refreshStorage()
+    }
+
+    nonisolated static func phononModelID(forBundleLanguages languages: [String]) -> String {
+        if languages.count > 1 { return PhononOnDeviceConversion.multilingual.modelID }
+        return PhononOnDeviceConversion.spec(forModelID: "phonon-40m-\(languages.first ?? "")")?.modelID ?? "phonon-31m-en"
     }
 
     /// The languages a Phonon bundle's checkpoint was trained for, from the
@@ -932,6 +948,18 @@ final class ModelManager {
             if KokoroSpanish.isSpanishVoice(name) {
                 let samples = try await KokoroSpanish.synthesize(text, voice: name, engine: kokoro,
                                                                  bundle: Self.kokoroCacheDirectory)
+                return measured(NarrationSynthesis(samples: samples, sampleRate: 24_000))
+            }
+            if KokoroChinese.isChineseVoice(name) {
+                // English words inside the text go through the same phonemizer (and
+                // the same MLX precautions) as English narration.
+                let phonemizer = kokoroEnglish ?? UncheckedSendableBox(KokoroMisakiPhonemizer())
+                kokoroEnglish = phonemizer
+                let samples = try await Self.kokoroPhonemizing {
+                    try await KokoroChinese.synthesize(
+                        text, voice: name, engine: kokoro, bundle: Self.kokoroCacheDirectory,
+                        english: { (try? phonemizer.value.phonemize($0).phonemes) ?? "" })
+                }
                 return measured(NarrationSynthesis(samples: samples, sampleRate: 24_000))
             }
             let inputs = try await Self.kokoroPhonemizing { try await kokoro.prepare(text, voice: KokoroVoiceID(name)) }
@@ -1427,6 +1455,19 @@ final class ModelManager {
         ("em_santa", "ad43b774e1ca24d05c6161297d8aeb770ac3d29bb95daf516727af5f7d543683")
     ]
 
+    /// Kokoro's Mandarin voices (`z`), from the same repository. The eighth,
+    /// `zf_xiaoni`, is left out: a recognizer misses half of what it says, also
+    /// with Kokoro's own Python pipeline.
+    nonisolated static let kokoroChineseVoiceCatalog: [(id: String, sha256: String)] = [
+        ("zf_xiaobei", "5dde6e1c9c4f12c8b327bc29c0cee361a23b52b952c04636858ba637ec66e640"),
+        ("zf_xiaoxiao", "03adb5d5e3ddd88b047954e974e651cb0a4b524c985057e5d872e962c7be1169"),
+        ("zf_xiaoyi", "bc1555c5c486099196ac254bae5e0bb543c121952a3092f50b7d8724f1bc36b3"),
+        ("zm_yunjian", "de48a00bdbf3649f07162269a2b6e0513604389bfac8a2e6c75cb34b323ad6fa"),
+        ("zm_yunxi", "7243892fb4e560d47014090ddf010f8b8b790f3c6b029ff82b2ac06aa4e27c8b"),
+        ("zm_yunxia", "6b2b8fc15b3df19a368daebe5c581c7fabf433ee5b8a17ffd6b3d723cff8936d"),
+        ("zm_yunyang", "261e2c89470534dbbcb8fd98b8fdc495ec94063d9bb6c8277f7be43cccba3f42")
+    ]
+
     nonisolated static let kokoroSpanishVoiceBase = URL(string:
         "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/"
     )!
@@ -1434,7 +1475,7 @@ final class ModelManager {
     /// Every Kokoro voice the app installs, with where it comes from.
     nonisolated static var allKokoroVoiceFiles: [(id: String, sha256: String, base: URL)] {
         kokoroVoiceCatalog.map { ($0.id, $0.sha256, kokoroVoiceBase) }
-            + kokoroSpanishVoiceCatalog.map { ($0.id, $0.sha256, kokoroSpanishVoiceBase) }
+            + (kokoroSpanishVoiceCatalog + kokoroChineseVoiceCatalog).map { ($0.id, $0.sha256, kokoroSpanishVoiceBase) }
     }
 
     nonisolated static let kokoroVoiceBase = URL(string:
@@ -1446,6 +1487,7 @@ final class ModelManager {
         let language = switch entry.id.prefix(1) {
         case "b": "en-GB"
         case "e": "es-ES"
+        case "z": "zh-CN"
         default: "en-US"
         }
         // The second letter is the voice's gender: `af_heart`, `bm_george`.
@@ -1521,6 +1563,30 @@ final class ModelManager {
     /// converted Phonon 40M Spanish bundle under these names.
     static let phonon40SpanishVoices: [Voice] = PhononOnDeviceConversion.spanish.voices
         .map { voice(from: $0, modelID: phonon40SpanishID) }
+
+    /// Phonon 40M checkpoints that speak one language (French, German… Korean).
+    static var phonon40LanguageModels: [Model] {
+        PhononOnDeviceConversion.singleLanguage.compactMap { spec in
+            guard let code = spec.voiceLanguages?.first,
+                  let language = PhononTTS.Language(rawValue: code) else { return nil }
+            let name = Locale.current.localizedString(forLanguageCode: code) ?? code
+            return Model(
+                id: spec.modelID,
+                engine: .phonon,
+                name: String(localized: "Phonon 40M \(VoiceCatalog.sentenceCase(name))"),
+                detail: String(localized: "\(name) narration with \(spec.voices.count) voices."),
+                language: VoiceCatalog.sentenceCase(name),
+                sizeText: String(localized: "About 130 MB download"),
+                license: "CC BY-NC 4.0",
+                source: spec.page,
+                voices: spec.voices.map { voice(from: $0, modelID: spec.modelID) },
+                availability: .available,
+                requiresAcceptedLicense: true,
+                phononLanguage: language,
+                installNote: String(localized: "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 130 MB to download and 240 MB installed. For non-commercial use under CC BY-NC 4.0.")
+            )
+        }
+    }
 
     /// 40M voices are prefixed with their model ("phonon-40m-es:Alba"), so the
     /// same voice in the Spanish and Multilingual checkpoints stays distinct.

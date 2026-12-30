@@ -136,7 +136,11 @@ public enum SentenceTokenizer {
             segmentStart = NSMaxRange(enclosingRange)
         }
         appendSentences(in: NSRange(location: segmentStart, length: ns.length - segmentStart))
-        return mergingFalseBoundaries(result, in: ns)
+        // Abbreviations first: "Mr." alone does not show that "Mr. Smith asked." is a tag.
+        let named = merging(result, in: ns) { sentence, _, gap, _ in
+            !gap.contains(where: \.isNewline) && endsWithAbbreviation(sentence)
+        }
+        return merging(named, in: ns, where: { isFalseBoundary($0, $1, gap: $2, length: $3) })
     }
 
     /// Titles and common abbreviations (English and Spanish) that end in a period
@@ -149,14 +153,26 @@ public enum SentenceTokenizer {
     /// The system tokenizer splits after "Sr." or "J." and between a quoted question and
     /// its "he asked": the voice then closes its intonation and pauses mid-sentence.
     /// Such pieces are joined back; real boundaries stay.
-    private static func mergingFalseBoundaries(_ ranges: [NSRange], in ns: NSString) -> [NSRange] {
+    private static func isFalseBoundary(_ sentence: String, _ next: String, gap: String, length: Int) -> Bool {
+        guard gap.contains(where: \.isNewline) else {
+            return startsInLowercase(next) || isDialogueTag(next, after: sentence)
+        }
+        // A line break (`<br>`, a wrapped line) inside a sentence, never a paragraph.
+        return gap.filter(\.isNewline).count == 1 && length <= maximumWrappedLength
+            && startsInLowercase(next) && !endsInTerminator(sentence)
+    }
+
+    /// Joins each range to the next one where `isFalse` (sentence, next, the text between
+    /// them, length of both) says the boundary is not real.
+    private static func merging(_ ranges: [NSRange], in ns: NSString,
+                                where isFalse: (String, String, String, Int) -> Bool) -> [NSRange] {
         guard var current = ranges.first else { return ranges }
         var merged: [NSRange] = []
         for next in ranges.dropFirst() {
             let gap = NSRange(location: NSMaxRange(current), length: max(0, next.location - NSMaxRange(current)))
-            let sameParagraph = !ns.substring(with: gap).contains("\n")
-            if sameParagraph, endsWithAbbreviation(ns.substring(with: current)) || startsInLowercase(ns.substring(with: next)) {
-                current = NSRange(location: current.location, length: NSMaxRange(next) - current.location)
+            let union = NSRange(location: current.location, length: NSMaxRange(next) - current.location)
+            if isFalse(ns.substring(with: current), ns.substring(with: next), ns.substring(with: gap), union.length) {
+                current = union
             } else {
                 merged.append(current)
                 current = next
@@ -164,6 +180,29 @@ public enum SentenceTokenizer {
         }
         merged.append(current)
         return merged
+    }
+
+    /// Lines of verse without punctuation are not joined into one endless sentence.
+    private static let maximumWrappedLength = 240
+
+    private static let closingQuotes: Set<Character> = ["\u{201D}", "\u{2019}", "\u{BB}", "\"", "'"]
+
+    /// `Harry said.`, `I asked,` or `Mr. Smith cried` right after a quoted question or
+    /// exclamation: the name's capital makes the tag look like a new sentence.
+    private static func isDialogueTag(_ sentence: String, after quoted: String) -> Bool {
+        guard let last = quoted.last, closingQuotes.contains(last),
+              let mark = quoted.dropLast().last, "?!\u{2026}".contains(mark) else { return false }
+        return sentence.range(of: dialogueTag, options: .regularExpression) != nil
+    }
+
+    private static let dialogueTag = #"^(?:I|(?:The )?\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){0,2}|The \p{Ll}+(?: \p{Ll}+)?) "#
+        + "(?:said|says|asked|asks|cried|replied|answered|shouted|yelled|whispered|exclaimed|murmured|muttered|"
+        + "called|screamed|demanded|snapped|sighed|gasped|added|repeated|growled|inquired|wondered|continued)\\b"
+
+    private static func endsInTerminator(_ sentence: String) -> Bool {
+        let closers = closingQuotes.union([")", "]"])
+        guard let last = sentence.last(where: { !closers.contains($0) }) else { return false }
+        return ".!?\u{2026}:;".contains(last)
     }
 
     private static func endsWithAbbreviation(_ sentence: String) -> Bool {

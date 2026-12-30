@@ -26,6 +26,7 @@ public enum PhononModels {
         }
         let built: Int
         let files: [File]
+        let prefill_len: Int?
     }
 
     /// `Application Support/PhononTTS/models`.
@@ -42,6 +43,12 @@ public enum PhononModels {
     public static func isInstalled(at dir: URL = defaultDirectory) -> Bool {
         guard let m = manifest(at: dir) else { return false }
         return m.files.allSatisfy { FileManager.default.fileExists(atPath: dir.appending(path: $0.path).path) }
+    }
+
+    /// The longest sentence, in tokens, the bundle in `dir` speaks in one go; the engine cuts a
+    /// longer one and speaks each piece as a sentence, with a pause. Nodus Reader addition.
+    public static func sentenceTokens(at dir: URL) -> Int? {
+        manifest(at: dir)?.prefill_len
     }
 
     /// Copy a bundle shipped inside the app (for example `Bundle.main.url(forResource: "Models",
