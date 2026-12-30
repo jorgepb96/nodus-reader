@@ -315,14 +315,17 @@ plus the uncommitted working tree. Source fingerprint: `docs/appstore/BUILD28_SO
 - Build 28 of the Mac app was launched from its signed archive on macOS 27.0.1: the window rendered and answered accessibility queries; no hang was observed. The first run still shows the mandatory voice-setup sheet, and AppKit blocks termination while that modal sheet is open. macOS build 28 is waiting for Apple's beta review; macOS 15.8 remains the oldest tester system (the build 26 crash report).
 - The iOS 26 simulator was used for the screenshots (iPhone 17 Pro, iPad Pro 13-inch M5, iOS 26.5). iOS 18.2 runtime is also installed and supported by the deployment target.
 - Narration needs an installed Kokoro or Phonon model; there is no system-voice fallback. Tests that need narration skip when no model is installed.
-- Phonon downloads about 300 MB and Kokoro about 210 MB; Core ML additionally
+- Phonon 31M downloads about 120 MB and Kokoro about 210 MB; Core ML additionally
   compiles models beside the packages, so on-disk usage is larger than the download.
 - All model and audio caches are excluded from backup and are never uploaded.
 - The first Kokoro/Phonon synthesis after install is slower because Core ML compiles
   the model packages; later sentences are much faster.
 - The app icon is assembled in `Assets.xcassets/AppIcon.appiconset` from `design/icon/` masters.
 
-## Phonon 40M Spanish
+## Phonon 40M
+
+The same steps serve every language in `PhononOnDeviceConversion.specs`: Multilingual,
+Spanish, French, German, Portuguese, Italian, Dutch, Polish, Swedish, Norwegian, Finnish, Arabic, Hindi, Japanese, Korean.
 
 Gradium publishes Phonon 40M Spanish only as PyTorch/GGUF (gated, CC BY-NC 4.0). The app
 converts it on the device: Settings › Voices & Models › Phonon 40M Spanish › Download,
@@ -334,7 +337,7 @@ Opt-in end-to-end check (downloads about 128 MB with the token in the given file
 TEST_RUNNER_NODUS_HF_TOKEN_FILE=$HOME/.cache/huggingface/token \
 xcodebuild test -project NodusReader.xcodeproj -scheme NodusReader \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-  -only-testing:'NodusReaderTests/phonon40SpanishConvertsOnDevice()'
+  -only-testing:'NodusReaderTests/phonon40ConvertsOnDevice(modelID:)'
 ```
 
 ### Alternative: convert on a Mac and install from file
@@ -344,7 +347,7 @@ Mac with a Hugging Face account that accepted the model's access conditions
 (`hf auth login`), with Gradium's exporter at the runtime version the app ships:
 
 ```bash
-git clone --depth 1 --branch v0.4.1 https://github.com/gradium-ai/xn-ptts.git
+git clone --depth 1 --branch v0.10.2 https://github.com/gradium-ai/xn-ptts.git
 cd xn-ptts && cargo build --release -p ptts --example export_coreml --features hub
 # The 25 Spanish voices of gradium/phonon-voices (Apache-2.0), named as in voices.jsonl.
 target/release/examples/export_coreml \
@@ -352,7 +355,7 @@ target/release/examples/export_coreml \
   --voices <folder of Spanish voice .safetensors> phonon-40m-es-coreml
 ```
 
-The result (about 200 MB, `bundle.json` with `languages: ["es"]`) goes in Files, and
+The result (about 125 MB, `bundle.json` with `languages: ["es"]`) goes in Files, and
 Settings › Voices & Models › Phonon 40M Spanish › Install from file installs it into its
 own folder beside Phonon 31M. Keep the converted copy to your own devices: the licence
 is non-commercial and the model is gated. Opt-in check:

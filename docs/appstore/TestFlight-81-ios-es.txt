@@ -1,0 +1,14 @@
+Nodus Reader 1.0.1 (81): trece idiomas más en Phonon, chino mandarín en Kokoro y dos arreglos en la narración.
+
+Voces
+- Phonon 40M tiene ahora un modelo para cada uno de estos idiomas: francés, alemán, portugués, italiano, neerlandés, polaco, sueco, noruego, finés, árabe, hindi, japonés y coreano, con 98 voces. Cada uno se descarga por separado con tu cuenta de Hugging Face y se prepara en tu dispositivo.
+- Kokoro habla chino mandarín con 7 voces. Si ya tienes Kokoro, se añaden la próxima vez que se cargue.
+
+Arreglos
+- Phonon cerraba la app en los iPhone y iPad con chip de la generación A12, como iPhone XS, iPhone XR y iPad Pro (2018).
+- Pausas poco naturales en mitad de frases largas y tras abreviaturas o preguntas entre comillas. Si ya usas un modelo Phonon, toca Actualizar modelo en Ajustes › Voces y modelos.
+- Con el ritmo Ágil, las frases en chino y japonés ya no se juntan como si todas fueran cortas.
+
+Si hablas alguno de estos idiomas, cuéntanos cómo suenan las voces nuevas.
+
+Incluye todo lo de la build 80.

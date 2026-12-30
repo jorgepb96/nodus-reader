@@ -13,11 +13,11 @@ struct PhononVoiceFile: Sendable {
     let sha256: String
 }
 
-/// Phonon 40M Spanish and Multilingual on the device. Gradium publishes these checkpoints only
-/// as PyTorch weights,
-/// behind a gate each person accepts on Hugging Face (CC BY-NC 4.0). Nodus Reader therefore
-/// never hosts or ships it: it downloads the checkpoint with the user's own Hugging Face access,
-/// checks every file against the pinned revision, adds the public Spanish voices, and exports
+/// The Phonon 40M checkpoints (Multilingual and one per language) on the device. Gradium
+/// publishes them only as PyTorch weights, behind a gate each person accepts on Hugging Face
+/// (CC BY-NC 4.0). Nodus Reader therefore never hosts or ships them: it downloads a checkpoint
+/// with the user's own Hugging Face access, checks every file against the pinned revision, adds
+/// the public voices of its language, and exports
 /// a Core ML bundle here with Gradium's exporter (built into PhononCore). The downloaded
 /// weights are deleted once the bundle exists.
 enum PhononOnDeviceConversion {
@@ -44,7 +44,7 @@ enum PhononOnDeviceConversion {
         var page: URL { URL(string: "https://huggingface.co/\(repository)")! }
         var voices: [PhononVoiceFile] {
             guard let voiceLanguages else { return PhononOnDeviceConversion.voiceCatalog }
-            return PhononOnDeviceConversion.voiceCatalog.filter {
+            return (PhononOnDeviceConversion.voiceCatalog + PhononOnDeviceConversion.singleLanguageVoices).filter {
                 voiceLanguages.contains(String($0.language.prefix(2)))
             }
         }
@@ -54,8 +54,10 @@ enum PhononOnDeviceConversion {
     }
 
     static func spec(forModelID id: String) -> Spec? {
-        [spanish, multilingual].first { $0.modelID == id }
+        specs.first { $0.modelID == id }
     }
+
+    static let specs = [multilingual, spanish] + singleLanguage
 
     static let spanish = Spec(
         modelID: "phonon-40m-es",
@@ -90,7 +92,7 @@ enum PhononOnDeviceConversion {
     ]
 
     static let voicesRepository = "gradium/phonon-voices"
-    static let voicesRevision = "0ee17205f254b5abc43b266c8a0f215565c352f7"
+    static let voicesRevision = "6eb682034a8b7ddf8b0cc14664975b93f1bcb403"
     /// Every voice of gradium/phonon-voices at the pinned revision (Spanish, English including
     /// the character voices, French, German and Portuguese).
     static let voiceCatalog: [PhononVoiceFile] = [

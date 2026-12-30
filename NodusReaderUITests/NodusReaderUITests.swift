@@ -915,7 +915,8 @@ final class NodusReaderUITests: XCTestCase {
         app.segmentedControls.buttons["Models"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Kokoro 82M"].waitForExistence(timeout: 10))
 
-        let useModel = app.buttons["Use this model"].firstMatch
+        // Phonon's own button: iOS voices come first in the list and offer one too.
+        let useModel = app.buttons["UseModel-phonon-31m-en"].firstMatch
         if useModel.waitForExistence(timeout: 5) {
             useModel.tap()
         } else if !app.staticTexts["Voice engine selected"].waitForExistence(timeout: 3) {

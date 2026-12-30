@@ -10,12 +10,12 @@ let package = Package(
         .library(name: "ptts", targets: ["PhononTTS"]),
     ],
     targets: [
-        // Gradium's PhononCore 0.4.1 rebuilt with ptts_export_coreml (on-device Core ML
+        // Gradium's PhononCore 0.10.2 rebuilt with ptts_export_coreml (on-device Core ML
         // export); source change and build script in engine/.
         .binaryTarget(
             name: "PhononCore",
-            url: "https://github.com/jorgepb96/nodus-reader/releases/download/phononcore-0.4.1-nodus.1/PhononCore.xcframework.zip",
-            checksum: "58083b754f4d4c9d87e18007446bf5a671722dde82f68cc0884294a6e78bbc3b"
+            url: "https://github.com/jorgepb96/nodus-reader/releases/download/phononcore-0.10.2-nodus.1/PhononCore.xcframework.zip",
+            checksum: "37712234ca93fca25a0e2aa9acf94fd43564f7bf80e09f535773c94b25764348"
         ),
         .target(
             name: "PhononTTS",

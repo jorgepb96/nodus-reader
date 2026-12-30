@@ -257,6 +257,8 @@ ES = {
 "Update token": "Actualizar token",
 "Use generated cover": "Usar portada generada",
 "Use this model": "Usar este modelo",
+"Update model": "Actualizar modelo",
+"An update removes the pauses this model makes in the middle of long sentences.": "Una actualización elimina las pausas que este modelo hace en mitad de las frases largas.",
 "Verify": "Verificar",
 "Version %@ (%@)": "Versión %1$@ (%2$@)",
 "Vertical": "Vertical",
@@ -386,6 +388,8 @@ ES.update({
 ES.update({
 "Phonon 40M Spanish": "Phonon 40M Español",
 "Phonon 40M Multilingual": "Phonon 40M Multilingüe",
+"Phonon 40M %@": "Phonon 40M %@",
+"%@ narration with %lld voices.": "Narración en %1$@ con %2$lld voces.",
 })
 ES.update({
 "Spanish narration with 25 voices from Spain and Mexico.": "Narración en español con 25 voces de España y México.",
@@ -432,8 +436,8 @@ ES.update({
 
 ES.update({
     "%lld of %lld+": "%lld de %lld+",
-    "English, Spanish": "Inglés, español",
-    "Expressive narration in American and British English (28 voices) and Spanish (3 voices).": "Narración expresiva en inglés estadounidense y británico (28 voces) y en español (3 voces).",
+    "English, Mandarin Chinese, Spanish": "Inglés, chino mandarín, español",
+    "Expressive narration in American and British English (28 voices), Mandarin Chinese (7 voices) and Spanish (3 voices).": "Narración expresiva en inglés estadounidense y británico (28 voces), chino mandarín (7 voces) y español (3 voces).",
     "Next match": "Siguiente coincidencia",
     "No results": "Sin resultados",
     "Previous match": "Coincidencia anterior",
@@ -578,7 +582,7 @@ ES.update({
     "Write the exact words spoken in the clip (at least %lld characters for its length).": "Escribe las palabras exactas del clip (al menos %lld caracteres para su duración).",
     "Show the guide": "Ver la guía",
     "%@ is published by Gradium with a gated licence. To download it, sign in to Hugging Face and accept Gradium's conditions on the model's page with the same account. The guide explains each step.": "Gradium publica %@ con una licencia restringida. Para descargarlo, inicia sesión en Hugging Face y acepta las condiciones de Gradium en la página del modelo con la misma cuenta. La guía explica cada paso.",
-    "Kokoro 82M and Phonon 31M are public and need no account. Phonon 40M Multilingual and Spanish need an account that has accepted Gradium's conditions. Sign-in details and tokens are kept in this device's Keychain only and are never written to iCloud, the library or logs.": "Kokoro 82M y Phonon 31M son públicos y no necesitan cuenta. Phonon 40M Multilingüe y Español necesitan una cuenta que haya aceptado las condiciones de Gradium. Los datos de inicio de sesión y los tokens se guardan solo en el llavero de este dispositivo y nunca se escriben en iCloud, en la biblioteca ni en registros.",
+    "Kokoro 82M and Phonon 31M are public and need no account. The Phonon 40M models need an account that has accepted Gradium's conditions. Sign-in details and tokens are kept in this device's Keychain only and are never written to iCloud, the library or logs.": "Kokoro 82M y Phonon 31M son públicos y no necesitan cuenta. Los modelos Phonon 40M necesitan una cuenta que haya aceptado las condiciones de Gradium. Los datos de inicio de sesión y los tokens se guardan solo en el llavero de este dispositivo y nunca se escriben en iCloud, en la biblioteca ni en registros.",
     "Female": "Femenina",
     "Male": "Masculina",
     "Recap": "Resumen",
@@ -832,8 +836,8 @@ ES.update({
   "Kokoro 82M, Phonon 31M and Ming on Mac can be downloaded without an account. The Phonon 40M models require a Hugging Face account that has accepted Gradium’s terms.": "Kokoro 82M, Phonon 31M y Ming en Mac se pueden descargar sin cuenta. Los modelos Phonon 40M requieren una cuenta de Hugging Face que haya aceptado las condiciones de Gradium.",
   "Nodus Research": "Nodus Research",
   "Read and listen to your books on iPhone, iPad and Mac. Narration runs on your device, with optional library sync through your iCloud account.": "Lee y escucha tus libros en iPhone, iPad y Mac. La narración funciona en tu dispositivo y puedes sincronizar la biblioteca con tu cuenta de iCloud.",
-  "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 130 MB to download and 200 MB installed. For non-commercial use under CC BY-NC 4.0.": "Requiere una cuenta de Hugging Face con acceso a este modelo. Acepta las condiciones de Gradium e inicia sesión más abajo. El modelo se descarga y prepara en este dispositivo: unos 130 MB de descarga y 200 MB instalado. Solo para uso no comercial, con licencia CC BY-NC 4.0.",
-  "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 150 MB to download and 230 MB installed. Each voice reads in its own language. For non-commercial use under CC BY-NC 4.0.": "Requiere una cuenta de Hugging Face con acceso a este modelo. Acepta las condiciones de Gradium e inicia sesión más abajo. El modelo se descarga y prepara en este dispositivo: unos 150 MB de descarga y 230 MB instalado. Cada voz lee en su propio idioma. Solo para uso no comercial, con licencia CC BY-NC 4.0.",
+  "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 130 MB to download and 240 MB installed. For non-commercial use under CC BY-NC 4.0.": "Requiere una cuenta de Hugging Face con acceso a este modelo. Acepta las condiciones de Gradium e inicia sesión más abajo. El modelo se descarga y prepara en este dispositivo: unos 130 MB de descarga y 240 MB instalado. Solo para uso no comercial, con licencia CC BY-NC 4.0.",
+  "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 150 MB to download and 260 MB installed. Each voice reads in its own language. For non-commercial use under CC BY-NC 4.0.": "Requiere una cuenta de Hugging Face con acceso a este modelo. Acepta las condiciones de Gradium e inicia sesión más abajo. El modelo se descarga y prepara en este dispositivo: unos 150 MB de descarga y 260 MB instalado. Cada voz lee en su propio idioma. Solo para uso no comercial, con licencia CC BY-NC 4.0.",
   "Support": "Soporte",
   "This model is not available on this device. Accepting its terms does not change device compatibility.": "Este modelo no está disponible en este dispositivo. Aceptar sus condiciones no cambia la compatibilidad.",
   "Your library stays under your control.": "Tu biblioteca está bajo tu control.",

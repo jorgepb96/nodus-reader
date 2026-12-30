@@ -49,8 +49,8 @@ limitations.
 - [x] Neural narration through Kokoro and Phonon; system voices were removed in favour of a model-first setup.
 - [x] Kokoro 82M Core ML through the pinned `mattmireles/kokoro-coreml` SDK
       (American and British English, 28 voices from the pinned repository).
-- [x] Phonon 31M Core ML through the pinned `ptts` 0.4.1 Swift package and the
-      `mosiah/phonon-31m-en-coreml` Apache-2.0 bundle (English, nine voices).
+- [x] Phonon 31M Core ML through the pinned `ptts` 0.10.2 Swift package and the
+      `HydroLabs/phonon-31m-en-coreml` Apache-2.0 bundle (English, nine voices).
 - [x] Sentence and word highlighting for neural engines using pause detection and
       syllable-weighted dynamic programming.
 - [x] Tap a word to start narration at that word.
@@ -99,9 +99,9 @@ limitations.
 
 | Area | Limitation | Reason |
 |---|---|---|
-| Kokoro languages | English and Spanish | English through the SDK's Misaki phonemizer, Spanish through `SpanishG2P`; French, Italian, Portuguese, Hindi, Japanese and Chinese would need espeak-ng (GPL) or dictionary phonemizers |
+| Kokoro languages | English, Mandarin Chinese and Spanish | English through the SDK's Misaki phonemizer, Chinese through `ChineseG2P`, Spanish through `SpanishG2P`; French, Italian, Portuguese, Hindi and Japanese would need espeak-ng (GPL) or dictionary phonemizers |
 | Kokoro in Simulator | Not offered | The SDK's phonemizer uses MLX, which requires a Metal device; the Simulator aborts in MLX |
-| Phonon Spanish/Multilingual | Listed as unavailable, no download | The CC BY-NC 40M checkpoints are gated and no Core ML bundle is published; Nodus Reader does not offer downloads it cannot run |
+| Phonon 40M | Multilingual, Spanish and 13 more languages, converted on the device | The CC BY-NC checkpoints are gated: each reader uses their own Hugging Face access. No Chinese checkpoint is published |
 | iCloud live validation | Build must be signed with the `iCloud.ai.nodus.reader` container | Unsigned builds deliberately report iCloud unavailable instead of crashing |
 | iCloud conflict UI | Scalar last-writer-wins with timestamps; concurrent annotation edits keep the newer record | A recoverable side-by-side conflict UI is still future work |
 | Recaps and characters | Apple's on-device model (about 3B parameters, 4,096-token context) makes factual slips in character descriptions and can merge separate stories in a collection; a long book read far ahead of the background summaries gets a coarser "story so far" | The model reads about 6,000 characters at a time; quality depends on the system model, and the sheet says it can make mistakes |

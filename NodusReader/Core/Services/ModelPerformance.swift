@@ -22,8 +22,8 @@ extension ModelManager.Model {
         case .system: .init(languages: systemLanguageCodes, parameters: "", naturalness: 1, estimatedSpeed: 8, codeLicense: "Apple", clones: false)
         case .qwen: .init(languages: QwenSpeech.languages, parameters: "0.6B", naturalness: 5, estimatedSpeed: 0.9, codeLicense: "MIT", clones: true)
         case .ming: .init(languages: ["es-ES", "en-US", "fr-FR", "de-DE", "zh-CN", "ja-JP", "ko-KR"], parameters: "0.5B", naturalness: 5, estimatedSpeed: 1, codeLicense: "MIT", clones: true)
-        case .kokoro: .init(languages: ["en-US", "en-GB", "es-ES"], parameters: "82M", naturalness: 4, estimatedSpeed: 4, codeLicense: "Apache-2.0", clones: false)
-        case .phonon: .init(languages: id == "phonon-31m-en" ? ["en-US"] : id == "phonon-40m-es" ? ["es-ES", "es-MX"] : ["en-US", "es-ES", "fr-FR", "de-DE", "pt-PT"], parameters: id == "phonon-31m-en" ? "31M" : "40M", naturalness: id == "phonon-31m-en" ? 3 : 4, estimatedSpeed: 6, codeLicense: "Apache-2.0", clones: false)
+        case .kokoro: .init(languages: ["en-US", "en-GB", "es-ES", "zh-CN"], parameters: "82M", naturalness: 4, estimatedSpeed: 4, codeLicense: "Apache-2.0", clones: false)
+        case .phonon: .init(languages: id == "phonon-31m-en" ? ["en-US"] : id != ModelManager.phonon40MultilingualID ? Array(Set(voices.map(\.language))).sorted() : ["en-US", "es-ES", "fr-FR", "de-DE", "pt-PT"], parameters: id == "phonon-31m-en" ? "31M" : "40M", naturalness: id == "phonon-31m-en" ? 3 : 4, estimatedSpeed: 6, codeLicense: "Apache-2.0", clones: false)
         case .linnet: .init(languages: ["en-US"], parameters: "41.4M", naturalness: 3, estimatedSpeed: 10, codeLicense: "Apache-2.0", clones: false)
         }
     }

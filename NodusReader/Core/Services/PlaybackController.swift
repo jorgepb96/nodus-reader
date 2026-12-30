@@ -1328,7 +1328,8 @@ public final class PlaybackController {
                 let ranges = SentenceTokenizer.ranges(from: text)
                 slots.buffer[chapterIndex] = (joiningShortSentences
                     ? NarrationPacing.joiningShortSentences(ranges, in: ns) : ranges).map {
-                    (ns.substring(with: $0), $0)
+                    // Spoken as a space, which keeps the word offsets: a voice may stop at a line break.
+                    (ns.substring(with: $0).replacingOccurrences(of: "\n", with: " "), $0)
                 }
             }
         }

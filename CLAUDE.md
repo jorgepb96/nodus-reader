@@ -22,7 +22,7 @@ Non-negotiable principles:
 - SwiftData for the local replica; CloudKit and iCloud Documents for optional sync.
 - PDFKit, Vision OCR, AVFoundation, Core ML (KokoroTTS and `ptts`/Phonon).
 - `Modules/DesignSystem` is a local Swift package for tokens, marks and shared components.
-- `Modules/PhononTTS` vendors the Apache-2.0/MIT `ptts` 0.4.1 Swift package; its
+- `Modules/PhononTTS` vendors the Apache-2.0/MIT `ptts` 0.10.2 Swift package; its
   `PhononCore` binary target is downloaded from the pinned GitHub release.
 - Swift packages: ZIPFoundation (MIT), KokoroTTS (Apache-2.0, pinned revision),
   MisakiSwift/MLX (Apache-2.0/MIT; MisakiSwift vendored in `Modules/MisakiSwift` so it
@@ -149,9 +149,12 @@ is read through `PDFTextLayer`: an exception in PDFKit's layout is caught
 (`NodusExceptionGuard`, the one Objective-C++ file, through the bridging header) and the
 page is then read with OCR and never laid out again.
 
-Kokoro speaks English (SDK phonemizer) and Spanish (`SpanishG2P`, rule-based, matching
+Kokoro speaks English (SDK phonemizer), Mandarin (`ChineseG2P`: Unihan and pypinyin readings plus g2pM's small
+network for polyphones; never add a word list without a clear licence; data in `Resources/KokoroChinese` built by `tools/kokoro-chinese`; 7 of
+the 8 voices, `zf_xiaoni` is unintelligible) and Spanish (`SpanishG2P`, rule-based, matching
 espeak-ng) and is unavailable in the Simulator (MLX needs a Metal device).
-Phonon 31M is English and downloads in the app. Phonon 40M Spanish and Multilingual
+Phonon 31M is English and downloads in the app. Phonon 40M Multilingual and one checkpoint
+per language (Spanish and 13 more, `PhononLanguageCheckpoints`)
 (CC BY-NC, gated) are never hosted or shipped: the app downloads them with the user's own
 Hugging Face access and converts them to Core ML on the device (`PhononOnDeviceConversion`,
 PhononCore rebuilt with `ptts_export_coreml`, see `Modules/PhononTTS/engine/`). Real-device iCloud and Share

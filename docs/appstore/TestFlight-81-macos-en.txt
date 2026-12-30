@@ -1,0 +1,13 @@
+Nodus Reader for Mac 1.0.1 (81): thirteen more Phonon languages, Mandarin Chinese in Kokoro, and narration fixes.
+
+Voices
+- Phonon 40M now has a model for each of these languages: French, German, Portuguese, Italian, Dutch, Polish, Swedish, Norwegian, Finnish, Arabic, Hindi, Japanese and Korean, with 98 voices. Each one is downloaded on its own with your Hugging Face account and prepared on your Mac.
+- Kokoro speaks Mandarin Chinese with 7 voices. If you already have Kokoro, they are added the next time it loads.
+
+Fixed
+- Unnatural pauses in the middle of long sentences, and after abbreviations or quoted questions. If you already use a Phonon model, tap Update model in Settings › Voices & Models.
+- With the Brisk pace, Chinese and Japanese sentences are no longer joined as if they were all short.
+
+Please tell us how the new voices sound if you speak one of these languages.
+
+Everything from build 80 is included.

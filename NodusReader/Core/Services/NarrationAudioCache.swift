@@ -208,8 +208,8 @@ enum NarrationPCM {
     /// A model-size split between words must not sound like punctuation.
     /// Closing quotes/brackets belong to the preceding punctuation.
     static func endsClause(_ text: String) -> Bool {
-        let end = text.last { !$0.isWhitespace && !"\"'”’»)]}".contains($0) }
-        return end.map { ",;:.!?…—–".contains($0) } ?? false
+        let end = text.last { !$0.isWhitespace && !"\"'”’»)]}」』》）】".contains($0) }
+        return end.map { ",;:.!?…—–，、；：。！？".contains($0) } ?? false
     }
 
     /// Remove only the quiet model padding at artificial chunk boundaries.

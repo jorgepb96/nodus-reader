@@ -1,23 +1,116 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index fdcf34c..7571405 100644
+index 6b5c4b8..de07f52 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -2862,7 +2862,10 @@ version = "0.4.1"
- dependencies = [
+@@ -2897,7 +2897,9 @@ dependencies = [
+  "graphon",
   "ptts",
   "ptts-coreml",
 + "safetensors",
   "serde_json",
 + "sha2 0.10.9",
-+ "xn",
+  "xn",
  ]
  
- [[package]]
+diff --git a/ptts-coreml/src/mil.rs b/ptts-coreml/src/mil.rs
+index 214b6c0..741a294 100644
+--- a/ptts-coreml/src/mil.rs
++++ b/ptts-coreml/src/mil.rs
+@@ -383,6 +383,13 @@ impl Builder {
+         self.op("mul", &[("x", a), ("y", b)], dt, out_shape)
+     }
+ 
++    /// `x` as `to`, a float type.
++    pub fn cast(&mut self, x: &Var, to: DType) -> Var {
++        let name = self.const_str(if to == DType::Fp16 { "fp16" } else { "fp32" });
++        let sh = x.shape.clone();
++        self.op("cast", &[("x", x), ("dtype", &name)], to, &sh)
++    }
++
+     pub fn neg(&mut self, x: &Var) -> Var {
+         let m1 = match x.dtype {
+             DType::Fp16 | DType::Fp32 => self.scalar_f32(-1.0),
+diff --git a/ptts-coreml/src/phonon/flow_lm.rs b/ptts-coreml/src/phonon/flow_lm.rs
+index 38fe20b..1dacfa7 100644
+--- a/ptts-coreml/src/phonon/flow_lm.rs
++++ b/ptts-coreml/src/phonon/flow_lm.rs
+@@ -185,6 +185,32 @@ fn repeat_kv_rows(dm: &Dims, w: &[f32], cols: usize) -> Vec<f32> {
+     out
+ }
+ 
++/// Attention logits beyond this are computed in fp32, with a margin under fp16's 65504 for the
++/// partial sums and for inputs larger than `attention_logits` expects.
++const FP16_LOGITS: f32 = 32768.0;
++
++/// How large the attention logits of layer `p` get: `|q| |k| / sqrt(hd)` of its largest head, for
++/// a normalized input of independent unit entries. Rope turns q and k without changing their size.
++fn attention_logits(dm: &Dims, wt: &Weights, p: &str) -> Result<f32, String> {
++    let (gain, bias) = (wt.data(&format!("{p}.norm1.weight"))?, wt.data(&format!("{p}.norm1.bias"))?);
++    let (shape, w) = wt.get(&format!("{p}.self_attn.in_proj.weight"))?;
++    let (cols, hd) = (shape[1], dm.hd());
++    // The expected square of each row's output: its mean squared plus its variance.
++    let square = |row: usize| {
++        let (mut mean, mut var) = (0f32, 0f32);
++        for (j, &x) in w[row * cols..(row + 1) * cols].iter().enumerate() {
++            mean += x * bias[j];
++            var += (x * gain[j]).powi(2);
++        }
++        mean * mean + var
++    };
++    let norm = |first: usize| (first..first + hd).map(square).sum::<f32>().sqrt();
++    let group = dm.heads / dm.kv_heads;
++    Ok((0..dm.heads)
++        .map(|h| norm(h * hd) * norm(dm.attn + h / group * hd) / (hd as f32).sqrt())
++        .fold(0.0, f32::max))
++}
++
+ /// One transformer layer. `k_all`/`v_all` are the stacked `[L, H, ctx, HD]` ring buffers; this
+ /// layer's new K and V rows are pushed onto `rows` for the graph's outputs.
+ #[allow(clippy::too_many_arguments)]
+@@ -250,8 +276,28 @@ fn layer(
+     rows.push(v.clone());
+ 
+     let aw = ctx + t;
+-    let qs = b.mul(&q, sc, &[1, dm.heads, t, dm.hd()]);
+-    let o = if t == 1 {
++    let o = if attention_logits(dm, wt, &p)? > FP16_LOGITS {
++        // Too large for fp16 (the first layer of `phonon-40m-it`: about 5e6). The CPU then adds
++        // infinities of both signs, and the utterance is NaN, played as silence; the Neural
++        // Engine saturates. Attend in fp32: softmax brings the result back to fp16's range.
++        let f32_ = |b: &mut Builder, x: &Var| b.cast(x, DType::Fp32);
++        let (q, sc) = (f32_(b, &q), f32_(b, sc));
++        let qs = b.mul(&q, &sc, &[1, dm.heads, t, dm.hd()]);
++        let katt = b.concat(&[&kc, &k], 2, &[1, dm.heads, aw, dm.hd()]);
++        let katt = f32_(b, &katt);
++        let att = b.matmul(&qs, &katt, true, &[1, dm.heads, t, aw]);
++        // The mask's -1e4 is within these logits' range: -(mask^2) = -1e8 is not.
++        let negated = b.neg(mask);
++        let (m, n) = (f32_(b, mask), f32_(b, &negated));
++        let mshape = m.shape.clone();
++        let m = b.mul(&m, &n, &mshape);
++        let att = b.add(&att, &m, &[1, dm.heads, t, aw]);
++        let att = b.softmax(&att, -1);
++        let att = b.cast(&att, FP);
++        let vatt = b.concat(&[&vc, &v], 2, &[1, dm.heads, aw, dm.hd()]);
++        b.matmul(&att, &vatt, false, &[1, dm.heads, t, dm.hd()])
++    } else if t == 1 {
++        let qs = b.mul(&q, sc, &[1, dm.heads, t, dm.hd()]);
+         // Split attention for decode (`t = 1`): attend over the ring slice directly and compute
+         // the current token's self-attention via elementwise ops (`mul` + `reduce_sum`), avoiding
+         // concatenating the 15-22 MB KV cache on every layer.
+@@ -281,6 +327,7 @@ fn layer(
+         let o_cur = b.mul(&p_cur, &v, &[1, dm.heads, 1, dm.hd()]);
+         b.add(&o_past, &o_cur, &[1, dm.heads, 1, dm.hd()])
+     } else {
++        let qs = b.mul(&q, sc, &[1, dm.heads, t, dm.hd()]);
+         // For batched prefill (`t > 1`), concatenating K/V is cheaper than concatenating and
+         // slicing the `[1, H, t, ctx + t]` attention matrix.
+         let katt = b.concat(&[&kc, &k], 2, &[1, dm.heads, aw, dm.hd()]);
 diff --git a/ptts-ffi/Cargo.toml b/ptts-ffi/Cargo.toml
-index d03d34a..054a056 100644
+index 4821b4c..969dde6 100644
 --- a/ptts-ffi/Cargo.toml
 +++ b/ptts-ffi/Cargo.toml
-@@ -18,3 +18,7 @@ serde_json = { workspace = true }
+@@ -21,6 +21,10 @@ serde_json = { workspace = true }
  
  [target.'cfg(target_vendor = "apple")'.dependencies]
  ptts-coreml = { path = "../ptts-coreml" }
@@ -25,30 +118,30 @@ index d03d34a..054a056 100644
 +safetensors = { workspace = true }
 +sha2 = { workspace = true }
 +xn = { workspace = true }
+ 
+ [features]
+ default = []
 diff --git a/ptts-ffi/include/ptts.h b/ptts-ffi/include/ptts.h
-index 49e4f0e..fd193c1 100644
+index 089cf0a..85eea58 100644
 --- a/ptts-ffi/include/ptts.h
 +++ b/ptts-ffi/include/ptts.h
-@@ -40,7 +40,12 @@ bool ptts_set_voice(PttsHandle *h, const char *name);
- bool ptts_set_language(PttsHandle *h, const char *lang);
- /// The languages the model was trained for, NUL-separated like ptts_voices. Borrowed.
- const char *ptts_languages(const PttsHandle *h);
--/// The last error on `h`, or the last ptts_new failure on this thread when `h` is NULL.
+@@ -53,6 +53,10 @@ bool ptts_set_temperature(PttsHandle *h, float temperature);
+ /// Seed the sampling from every ptts_speak on until it is set again: on the same device and model,
+ /// the same seed gives the same audio, another seed another take of the same text.
+ void ptts_set_seed(PttsHandle *h, uint64_t seed);
 +/// Export a checkpoint folder (config.json, model.safetensors, tokenizer.json) as a Core ML
 +/// bundle in `out`, with the voice .safetensors files in `voices` (or the checkpoint's own when
 +/// NULL). Apple only. False on failure; then ptts_last_error(NULL), on the same thread, says why.
 +bool ptts_export_coreml(const char *checkpoint, const char *voices, const char *out);
-+/// The last error on `h`, or the last ptts_new or ptts_export_coreml failure on this thread
-+/// when `h` is NULL.
+ /// The last error on `h`, or the last ptts_new failure on this thread when `h` is NULL.
  const char *ptts_last_error(const PttsHandle *h);
  void ptts_free(PttsHandle *h);
- 
 diff --git a/ptts-ffi/src/export.rs b/ptts-ffi/src/export.rs
 new file mode 100644
-index 0000000..629a090
+index 0000000..cd715cf
 --- /dev/null
 +++ b/ptts-ffi/src/export.rs
-@@ -0,0 +1,230 @@
+@@ -0,0 +1,300 @@
 +//! Core ML export on the device (Nodus Reader addition to ptts-ffi).
 +//!
 +//! The same steps as `ptts/examples/export_coreml.rs`, from a local checkpoint folder
@@ -58,6 +151,7 @@ index 0000000..629a090
 +//! and loads the result with `ptts_new`. Safetensors only; no network.
 +
 +use ptts_coreml::Weights;
++use ptts_coreml::mil::Gelu;
 +use ptts_coreml::package::write_mlpackage_with_weights;
 +use ptts_coreml::phonon::{flow_lm as fl, mimi};
 +use safetensors::tensor::{Dtype, TensorView};
@@ -96,13 +190,30 @@ index 0000000..629a090
 +    let dims = fl::Dims {
 +        d: f.d_model,
 +        heads: f.num_heads,
++        attn: f.attn_dim.unwrap_or(f.d_model),
++        kv_heads: f.num_kv_heads.unwrap_or(f.num_heads),
 +        layers: f.num_layers,
 +        ff: f.dim_feedforward,
 +        ldim: f.ldim,
++        z: f.z_dim,
 +        flow_d: f.flow_dim,
 +        flow_blocks: f.flow_depth,
 +    };
-+    if cfg.lsd_decode_steps != 1 {
++    if dims.heads == 0
++        || !dims.attn.is_multiple_of(dims.heads)
++        || dims.kv_heads == 0
++        || !dims.heads.is_multiple_of(dims.kv_heads)
++    {
++        return Err(
++            "the config's attention heads do not divide its width or its key/value heads".into()
++        );
++    }
++    let flow = match f.flow_type {
++        ptts::flow_lm::FlowType::Lsd => fl::FlowType::Lsd,
++        ptts::flow_lm::FlowType::Drifting => fl::FlowType::Drifting,
++        ptts::flow_lm::FlowType::Pointwise => fl::FlowType::Pointwise,
++    };
++    if flow == fl::FlowType::Lsd && cfg.lsd_decode_steps != 1 {
 +        return Err(format!(
 +            "the Core ML graph takes one flow step; this checkpoint wants {}",
 +            cfg.lsd_decode_steps
@@ -112,13 +223,37 @@ index 0000000..629a090
 +        ptts::flow_lm::TimeRmsNorm::Rms => fl::TimeNorm::Rms,
 +        ptts::flow_lm::TimeRmsNorm::RmsVar => fl::TimeNorm::RmsVar,
 +    };
++    // The FFN activation each transformer was trained with, as ptts picks it.
++    let gelu = |g: Option<ptts::transformer::Gelu>| match g.unwrap_or_else(|| cfg.default_gelu()) {
++        ptts::transformer::Gelu::Erf => Gelu::Erf,
++        ptts::transformer::Gelu::Tanh => Gelu::Tanh,
++    };
 +    let m = &cfg.mimi;
-+    if (m.transformer_d_model, m.transformer_num_heads) != (mimi::DIM, mimi::HEADS) {
-+        return Err(format!(
-+            "the Core ML Mimi graph is built for a {}-wide, {}-head decoder transformer",
-+            mimi::DIM,
-+            mimi::HEADS
-+        ));
++    let hop: usize = m.ratios.iter().product();
++    let mimi_dims = mimi::Dims {
++        ldim: m.quantizer_dimension,
++        dim: m.dimension,
++        d_model: m.transformer_d_model,
++        heads: m.transformer_num_heads,
++        layers: m.transformer_num_layers,
++        ff: m.transformer_dim_feedforward,
++        out_dim: m.decoder_dimension.unwrap_or(m.dimension),
++        n_filters: m.n_filters,
++        ratios: m.ratios.clone(),
++        kernel_size: m.kernel_size,
++        residual_kernel_size: m.residual_kernel_size,
++        last_kernel_size: m.last_kernel_size,
++        compress: m.compress,
++        steps: (m.sample_rate as f64 / hop as f64 / m.frame_rate).round() as usize,
++    };
++    if m.channels != 1
++        || m.n_residual_layers != 1
++        || mimi_dims.steps <= 1
++        || (m.quantizer_dimension, m.quantizer_output_dimension) != (f.ldim, m.dimension)
++    {
++        return Err("the Core ML Mimi graph takes a mono decoder with one residual block per \
++                    stage that upsamples the flow LM's latents"
++            .into());
 +    }
 +    let window = m.transformer_context;
 +    if ck.weights.extension().is_some_and(|e| e == "gguf") {
@@ -172,6 +307,7 @@ index 0000000..629a090
 +    if voices.is_empty() {
 +        return Err("no voices".into());
 +    }
++    let default_voice = cfg.voices.first().map(|v| &v.name);
 +    std::fs::create_dir_all(out.join("voices")).map_err(err)?;
 +    let mut vlen = 0;
 +    for (name, emb, voice_conditions) in &voices {
@@ -195,12 +331,16 @@ index 0000000..629a090
 +            .map_err(err)?;
 +    }
 +
++    let source = "flow_lm.condition_provider.conditioners.source_latents.output_proj.weight";
++    if wt.get(source).is_ok() {
++        return Err("on-device export takes text-to-speech checkpoints only".into());
++    }
 +    let max_frames = ptts::plan::frame_budget(max_tokens, m.frame_rate);
 +    let ctx = vlen + max_tokens + max_frames + 16;
-+    write(out, &fl::package_name(ctx, 1), fl::build(&wt, &dims, ctx, 1, time_norm)?)?;
-+    let prefill = fl::build(&wt, &dims, ctx, max_tokens, time_norm)?;
-+    write(out, &fl::package_name(ctx, max_tokens), prefill)?;
-+    write(out, &mimi::package_name(window), mimi::build(&wt, mimi::cache_len(window))?)?;
++    let flow_lm = fl::build(&wt, &dims, ctx, max_tokens, time_norm, gelu(f.gelu), flow)?;
++    write(out, &fl::package_name(ctx), flow_lm)?;
++    let decoder = mimi::build(&wt, &mimi_dims, mimi_dims.cache_len(window), gelu(m.gelu))?;
++    write(out, &mimi_dims.package_name(window), decoder)?;
 +
 +    let get = |n: &str| wt.get(n);
 +    let mut defaults = given.clone();
@@ -208,8 +348,28 @@ index 0000000..629a090
 +        defaults.entry(name.clone()).or_insert_with(|| value.clone());
 +    }
 +    let mut host: Vec<(&str, Vec<usize>, Vec<u8>)> = Vec::new();
-+    for n in ["flow_lm.conditioner.embed.weight", "flow_lm.input_linear.weight", "flow_lm.bos_emb"]
-+    {
++    // The text table at the model's width: a low-rank one through its `output_proj`, as ptts
++    // projects it at load.
++    let (shape, table) = get("flow_lm.conditioner.embed.weight")?;
++    let (shape, table) = match wt.get("flow_lm.conditioner.output_proj.weight") {
++        Ok((proj_shape, proj)) => {
++            let (rows, rank, d) = (shape[0], shape[1], proj_shape[0]);
++            let mut projected = vec![0f32; rows * d];
++            for (row, o) in table.chunks(rank).zip(projected.chunks_mut(d)) {
++                for (v, p) in o.iter_mut().zip(proj.chunks(rank)) {
++                    *v = row.iter().zip(p).map(|(a, b)| a * b).sum();
++                }
++            }
++            (vec![rows, d], projected)
++        }
++        Err(_) => (shape.to_vec(), table.to_vec()),
++    };
++    host.push((
++        "flow_lm.conditioner.embed.weight",
++        shape,
++        table.iter().flat_map(|v| v.to_le_bytes()).collect(),
++    ));
++    for n in ["flow_lm.input_linear.weight", "flow_lm.bos_emb"] {
 +        let (shape, data) = get(n)?;
 +        host.push((n, shape.to_vec(), data.iter().flat_map(|v| v.to_le_bytes()).collect()));
 +    }
@@ -239,14 +399,17 @@ index 0000000..629a090
 +        "ctx": ctx,
 +        "prefill_len": max_tokens,
 +        "max_frames": max_frames,
++        "mimi": mimi_dims.to_json(),
 +        "mimi_window": window,
 +        "eos_threshold": cfg.eos_threshold,
 +        "temperature": temperature,
 +        "dims": {
-+            "d": dims.d, "heads": dims.heads, "layers": dims.layers, "ff": dims.ff,
-+            "ldim": dims.ldim, "flow_d": dims.flow_d, "flow_blocks": dims.flow_blocks,
++            "d": dims.d, "heads": dims.heads, "attn": dims.attn, "kv_heads": dims.kv_heads,
++            "layers": dims.layers, "ff": dims.ff,
++            "ldim": dims.ldim, "z": dims.z, "flow_d": dims.flow_d, "flow_blocks": dims.flow_blocks,
 +        },
 +        "voices": voices.iter().map(|(n, _, _)| n).collect::<Vec<_>>(),
++        "default_voice": default_voice,
 +        "languages": cfg.languages,
 +        "conditions": given,
 +        "files": files,
@@ -280,10 +443,10 @@ index 0000000..629a090
 +    Ok(())
 +}
 diff --git a/ptts-ffi/src/lib.rs b/ptts-ffi/src/lib.rs
-index 0cd692a..db29240 100644
+index bf2531f..ea19325 100644
 --- a/ptts-ffi/src/lib.rs
 +++ b/ptts-ffi/src/lib.rs
-@@ -19,6 +19,8 @@ use std::path::Path;
+@@ -21,6 +21,8 @@ use std::path::Path;
  #[cfg(target_vendor = "apple")]
  mod coreml;
  #[cfg(target_vendor = "apple")]
@@ -292,7 +455,7 @@ index 0cd692a..db29240 100644
  use coreml::Engine;
  #[cfg(not(target_vendor = "apple"))]
  mod cpu;
-@@ -121,6 +123,42 @@ pub unsafe extern "C" fn ptts_new(
+@@ -136,6 +138,42 @@ pub unsafe extern "C" fn ptts_new(
      }
  }
  
@@ -319,7 +482,7 @@ index 0cd692a..db29240 100644
 +            Path::new(&checkpoint),
 +            voices.as_deref().map(Path::new),
 +            Path::new(&out),
-+            48,
++            ptts::plan::MAX_FIT_TOKENS,
 +            0.3,
 +        )
 +    });
