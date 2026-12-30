@@ -313,7 +313,7 @@ final class ModelManager {
             phononLanguage: .spanish,
             installNote: String(localized: "Requires a Hugging Face account with access to this model. Sign in below after accepting Gradium's terms. The model is downloaded and prepared on this device: about 130 MB to download and 240 MB installed. For non-commercial use under CC BY-NC 4.0.")
         )
-    ] + ModelManager.phonon40LanguageModels + [ModelManager.qwenModel, ModelManager.linnetModel] + ModelManager.macOnlyModels }
+    ] + [ModelManager.qwenModel, ModelManager.linnetModel] + ModelManager.phonon40LanguageModels + ModelManager.macOnlyModels }
 
     init(voices: VoiceCatalog,
          audioCache: NarrationAudioCache = NarrationAudioCache(),
