@@ -1,0 +1,47 @@
+{
+  "id": "46f69d9e-bd20-443f-a609-a3076fed10e8",
+  "version": "83",
+  "uploadedDate": "2026-12-30T11:47:24-08:00",
+  "expirationDate": "2027-03-30T12:47:23-07:00",
+  "expired": false,
+  "minOsVersion": "15.0",
+  "lsMinimumSystemVersion": "15.0",
+  "computedMinMacOsVersion": null,
+  "computedMinVisionOsVersion": null,
+  "iconAssetToken": {
+    "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/24/e0/aa/24e0aada-8f17-672e-0b99-d1eadda20515/AppIcon.icns/{w}x{h}bb.{f}",
+    "width": 256,
+    "height": 256
+  },
+  "processingState": "VALID",
+  "buildAudienceType": "APP_STORE_ELIGIBLE",
+  "usesNonExemptEncryption": false,
+  "preReleaseVersion": {
+    "version": "1.0.1",
+    "platform": "MAC_OS"
+  },
+  "buildBetaDetail": {
+    "autoNotifyEnabled": true,
+    "internalBuildState": "IN_BETA_TESTING",
+    "externalBuildState": "WAITING_FOR_BETA_REVIEW"
+  },
+  "betaAppReviewSubmission": {
+    "betaReviewState": "WAITING_FOR_REVIEW",
+    "submittedDate": "2026-12-30T11:50:22-08:00"
+  },
+  "groups": [
+    "6fca3f0a-fada-4405-a6a0-9357bab03698",
+    "b2c18bee-362c-4fc0-804a-6869fb3ee638"
+  ],
+  "sourceCommit": "17a96b4032d10a31e4b5f4becd29deac4c8cb139",
+  "distribution": "Internal and Public",
+  "publicBeta": {
+    "group": "Public",
+    "externalBuildState": "WAITING_FOR_BETA_REVIEW",
+    "betaReviewSubmitted": true
+  },
+  "productionReviewSubmitted": false,
+  "physicalValidation": "Pending user testing",
+  "packageSHA256": "ccccce9274650a84dae1d723ad7ce6c8fc2d78568ab9da4b1339ee7611e0aa3c",
+  "replaces": "Build 82, expired in TestFlight before its beta review"
+}

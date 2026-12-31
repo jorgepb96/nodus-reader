@@ -1008,4 +1008,5 @@ ES.update({
     "Import books on your iPhone to listen to them here.": "Importa libros en tu iPhone para escucharlos aquí.",
     "Not downloaded": "No descargado",
     "Chapters": "Capítulos",
+    "iOS could not load this voice. Download it again in the iOS Settings or choose another voice.": "iOS no pudo cargar esta voz. Descárgala de nuevo en los Ajustes de iOS o elige otra voz.",
 })

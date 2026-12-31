@@ -29,11 +29,20 @@ final class SystemSpeech {
         pending?.resume(throwing: CancellationError())
     }
 
-    func synthesize(_ text: String, voiceID: String) async throws -> NarrationSynthesis {
+    /// iOS 18 answers a voice it cannot load with another one, often of another language
+    /// (Mónica for a Chinese voice), which then makes no sound for the text. An old
+    /// identifier answered with the same language's voice is only a rename.
+    nonisolated static func isRequestedVoice(_ id: String, language: String?, answeredID: String, answeredLanguage: String) -> Bool {
+        answeredID == id || (language != nil && answeredLanguage == language)
+    }
+
+    func synthesize(_ text: String, voiceID: String, language: String? = nil) async throws -> NarrationSynthesis {
         try Task.checkCancellation()
         cancel()
-        guard let voice = AVSpeechSynthesisVoice(identifier: voiceID) else {
-            throw NeuralNarrationError.engineNotLoaded(String(localized: "iOS voices"))
+        guard let voice = AVSpeechSynthesisVoice(identifier: voiceID),
+              Self.isRequestedVoice(voiceID, language: language, answeredID: voice.identifier,
+                                    answeredLanguage: voice.language) else {
+            throw NeuralNarrationError.voiceUnavailable
         }
         let token = UUID(); generation = token
         samples = []; words = []; bufferStart = 0

@@ -79,6 +79,8 @@ public final class VoiceCatalog {
     static var systemLanguageCodes: [String] = []
     var onSystemVoicesChanged: (() -> Void)?
     @ObservationIgnored private var systemLoadTask: Task<Void, Never>?
+    /// Voices iOS lists but could not load; hidden until iOS can load them again.
+    @ObservationIgnored private var unloadableSystemVoiceIDs: Set<String> = []
 
 
     public init(defaults: UserDefaults = .standard) {
@@ -151,31 +153,49 @@ public final class VoiceCatalog {
         return Self.replacement(in: allInstalledVoices, language: language, gender: nil, defaultID: defaultVoiceID)
     }
 
+    /// Leaves out a voice iOS lists but cannot load, as if it were not installed: the
+    /// book continues with another voice of its language and shows that voice's name.
+    func setAsideSystemVoice(_ id: String) {
+        unloadableSystemVoiceIDs.insert(id)
+        publishSystemVoices(systemVoices.filter { $0.id != id })
+    }
+
+    func publishSystemVoices(_ list: [Voice]) {
+        systemVoices = list
+        if voices.first?.engineRaw == "system" { voices = list }
+        onSystemVoicesChanged?()
+    }
+
     public func refreshSystemVoices() {
         #if os(iOS)
         guard systemLoadTask == nil else { return }
         if systemVoices.isEmpty { isLoading = true }
         systemLoadTask = Task { [weak self] in
-            let entries = await Task.detached(priority: .userInitiated) {
-                AVSpeechSynthesisVoice.speechVoices().filter {
+            let aside = self?.unloadableSystemVoiceIDs ?? []
+            let (entries, unloadable) = await Task.detached(priority: .userInitiated) {
+                let unloadable = aside.filter { AVSpeechSynthesisVoice(identifier: $0)?.identifier != $0 }
+                let entries = AVSpeechSynthesisVoice.speechVoices().filter {
                     !$0.voiceTraits.contains(.isPersonalVoice) && !$0.voiceTraits.contains(.isNoveltyVoice)
+                        && !unloadable.contains($0.identifier)
                 }.map { voice in
                     SystemVoiceDescriptor(id: voice.identifier, name: voice.name, language: voice.language,
                         quality: voice.quality.rawValue,
                         gender: voice.gender == .male ? .male : voice.gender == .female ? .female : nil)
                 }
+                return (entries, unloadable)
             }.value
             guard let self else { return }
-            self.systemVoices = entries.map {
+            // One set aside while this list was being read stays out.
+            self.unloadableSystemVoiceIDs = unloadable.union(self.unloadableSystemVoiceIDs.subtracting(aside))
+            let list = entries.filter { !self.unloadableSystemVoiceIDs.contains($0.id) }.map {
                 Voice(id: $0.id, name: $0.name, language: $0.language,
                     languageName: Self.variantName(for: $0.language), quality: $0.quality, gender: $0.gender,
                     engineRaw: "system", modelID: "ios-system", modelName: String(localized: "iOS voices"))
             }
             Self.systemLanguageCodes = Array(Set(entries.map(\.language))).sorted()
-            if self.voices.first?.engineRaw == "system" { self.voices = self.systemVoices }
             self.isLoading = false
             self.systemLoadTask = nil
-            self.onSystemVoicesChanged?()
+            self.publishSystemVoices(list)
         }
         #endif
     }
